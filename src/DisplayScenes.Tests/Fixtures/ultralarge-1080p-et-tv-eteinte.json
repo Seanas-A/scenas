@@ -1,0 +1,1361 @@
+{
+  "FormatVersion": 1,
+  "OperatingSystem": "Microsoft Windows 10.0.26300",
+  "Runtime": ".NET 8.0.31",
+  "Topology": {
+    "Targets": [
+      {
+        "Ref": {
+          "Adapter": 0,
+          "TargetId": 4353
+        },
+        "EdidManufacturerCode": "ECR",
+        "EdidProductCode": 1,
+        "FriendlyName": "Écran modèle 1",
+        "IsAvailable": true,
+        "ConnectorInstance": 0,
+        "PreferredWidth": 3440,
+        "PreferredHeight": 1440,
+        "PreferredRefreshRateHz": 164.999,
+        "ReadErrors": []
+      },
+      {
+        "Ref": {
+          "Adapter": 0,
+          "TargetId": 4352
+        },
+        "EdidManufacturerCode": "ECR",
+        "EdidProductCode": 2,
+        "FriendlyName": "Écran modèle 2",
+        "IsAvailable": true,
+        "ConnectorInstance": 0,
+        "PreferredWidth": 3840,
+        "PreferredHeight": 2160,
+        "PreferredRefreshRateHz": 30,
+        "ReadErrors": []
+      },
+      {
+        "Ref": {
+          "Adapter": 0,
+          "TargetId": 4357
+        },
+        "EdidManufacturerCode": "ECR",
+        "EdidProductCode": 3,
+        "FriendlyName": "Écran modèle 3",
+        "IsAvailable": true,
+        "ConnectorInstance": 2,
+        "PreferredWidth": 1920,
+        "PreferredHeight": 1080,
+        "PreferredRefreshRateHz": 143.981,
+        "ReadErrors": []
+      }
+    ],
+    "ActivePaths": [
+      {
+        "SourceAdapter": 0,
+        "SourceId": 0,
+        "Targets": [
+          {
+            "Adapter": 0,
+            "TargetId": 4353
+          }
+        ],
+        "PositionX": 0,
+        "PositionY": 0,
+        "Width": 3440,
+        "Height": 1440,
+        "IsPrimary": true,
+        "RefreshRateHz": 164.999,
+        "Rotation": "Identity",
+        "Scaling": "Identity",
+        "IsCloneMember": false
+      },
+      {
+        "SourceAdapter": 0,
+        "SourceId": 1,
+        "Targets": [
+          {
+            "Adapter": 0,
+            "TargetId": 4357
+          }
+        ],
+        "PositionX": -1920,
+        "PositionY": 360,
+        "Width": 1920,
+        "Height": 1080,
+        "IsPrimary": false,
+        "RefreshRateHz": 143.981,
+        "Rotation": "Identity",
+        "Scaling": "Identity",
+        "IsCloneMember": false
+      }
+    ]
+  },
+  "ModesOfActivePaths": [
+    [
+      {
+        "Width": 3840,
+        "Height": 2160,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 3840,
+        "Height": 2160,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 3840,
+        "Height": 2160,
+        "RefreshRateHz": 50
+      },
+      {
+        "Width": 3440,
+        "Height": 1440,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 3440,
+        "Height": 1440,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 3440,
+        "Height": 1440,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 3440,
+        "Height": 1440,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 3440,
+        "Height": 1440,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 2560,
+        "Height": 1440,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 2560,
+        "Height": 1440,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 2560,
+        "Height": 1440,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 2560,
+        "Height": 1440,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1920,
+        "Height": 1440,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1920,
+        "Height": 1440,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1920,
+        "Height": 1440,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1920,
+        "Height": 1440,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1720,
+        "Height": 1440,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1720,
+        "Height": 1440,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1720,
+        "Height": 1440,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1720,
+        "Height": 1440,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1720,
+        "Height": 1440,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1920,
+        "Height": 1200,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1920,
+        "Height": 1200,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1920,
+        "Height": 1200,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1920,
+        "Height": 1200,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 50
+      },
+      {
+        "Width": 1600,
+        "Height": 1280,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1600,
+        "Height": 1280,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1600,
+        "Height": 1280,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1600,
+        "Height": 1280,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1600,
+        "Height": 1280,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1600,
+        "Height": 1200,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1600,
+        "Height": 1200,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1600,
+        "Height": 1200,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1600,
+        "Height": 1200,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1600,
+        "Height": 1200,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 50
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 50
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 70
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1176,
+        "Height": 664,
+        "RefreshRateHz": 50
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 72
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 56
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 50
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 165
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 119
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 100
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 72
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 59
+      }
+    ],
+    [
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1920,
+        "Height": 1080,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1680,
+        "Height": 1050,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1600,
+        "Height": 1024,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1440,
+        "Height": 1080,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1600,
+        "Height": 900,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 1024,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1440,
+        "Height": 900,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 960,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1366,
+        "Height": 768,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1360,
+        "Height": 768,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 800,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1152,
+        "Height": 864,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 768,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 1280,
+        "Height": 720,
+        "RefreshRateHz": 59
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 1024,
+        "Height": 768,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 800,
+        "Height": 600,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 720,
+        "Height": 576,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 720,
+        "Height": 480,
+        "RefreshRateHz": 60
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 144
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 120
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 75
+      },
+      {
+        "Width": 640,
+        "Height": 480,
+        "RefreshRateHz": 60
+      }
+    ]
+  ],
+  "Audio": {
+    "PlaybackDevices": [
+      "Sortie audio 1",
+      "Sortie audio 2"
+    ],
+    "DefaultIndex": 1,
+    "ReadError": null
+  },
+  "Timings": [
+    {
+      "Call": "écrans : sorties connues et écrans allumés",
+      "Milliseconds": 42.4
+    },
+    {
+      "Call": "écrans : modes des écrans allumés",
+      "Milliseconds": 96.4
+    },
+    {
+      "Call": "audio : liste des sorties",
+      "Milliseconds": 2888.5
+    },
+    {
+      "Call": "audio : sortie par défaut",
+      "Milliseconds": 2820.5
+    }
+  ]
+}

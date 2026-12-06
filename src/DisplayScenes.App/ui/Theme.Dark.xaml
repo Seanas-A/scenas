@@ -1,0 +1,22 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="Bg" Color="#16171B"/>
+  <SolidColorBrush x:Key="Nav" Color="#1B1C21"/>
+  <SolidColorBrush x:Key="Surface" Color="#212329"/>
+  <SolidColorBrush x:Key="SurfaceHover" Color="#292B33"/>
+  <SolidColorBrush x:Key="Field" Color="#1A1B20"/>
+  <SolidColorBrush x:Key="Border" Color="#31333C"/>
+  <SolidColorBrush x:Key="Text" Color="#F3F4F7"/>
+  <SolidColorBrush x:Key="TextDim" Color="#9A9EAB"/>
+  <SolidColorBrush x:Key="Accent" Color="#6D8BFF"/>
+  <SolidColorBrush x:Key="AccentHover" Color="#8299FF"/>
+  <SolidColorBrush x:Key="AccentSoft" Color="#2A3563"/>
+  <SolidColorBrush x:Key="SwitchOff" Color="#292B33"/>
+  <SolidColorBrush x:Key="SwitchOffBorder" Color="#4B4E5A"/>
+  <SolidColorBrush x:Key="Scrim" Color="#A6000000"/>
+  <SolidColorBrush x:Key="Ok" Color="#4ADE80"/>
+  <SolidColorBrush x:Key="Warn" Color="#FBBF24"/>
+  <SolidColorBrush x:Key="WarnSoft" Color="#3A3117"/>
+  <SolidColorBrush x:Key="Danger" Color="#F87171"/>
+  <SolidColorBrush x:Key="DangerSoft" Color="#3B1F22"/>
+</ResourceDictionary>
