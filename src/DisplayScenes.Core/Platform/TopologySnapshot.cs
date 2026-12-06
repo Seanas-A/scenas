@@ -42,7 +42,8 @@ public sealed record ActivePathSnapshot(
     double? RefreshRateHz,
     string? Rotation,
     string? Scaling,
-    bool IsCloneMember);
+    bool IsCloneMember,
+    ScaleSnapshot? Scale = null);
 
 /// <summary>Un mode d'affichage proposé par un écran allumé.</summary>
 public sealed record DisplayModeSnapshot(int Width, int Height, int RefreshRateHz);

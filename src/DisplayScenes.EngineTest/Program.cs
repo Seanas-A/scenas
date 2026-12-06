@@ -65,6 +65,16 @@ static void ListDisplays()
     }
 
     Console.WriteLine();
+    Console.WriteLine("--- Mise à l'échelle des écrans allumés ---");
+    foreach (var path in WindowsTopologyReader.Capture().ActivePaths)
+    {
+        var scale = path.Scale is { } s
+            ? $"{s.CurrentPercent} % (recommandé {s.RecommendedPercent} %, maximum {s.MaximumPercent} %)"
+            : "inconnue";
+        Console.WriteLine($"{path.Width} × {path.Height} en ({path.PositionX}, {path.PositionY}) : {scale}");
+    }
+
+    Console.WriteLine();
     Console.WriteLine("--- Identité (DevicePath/EDID/connecteur) ---");
     foreach (var target in PathDisplayTarget.GetDisplayTargets().DistinctBy(t => (t.Adapter, t.TargetId)))
     {

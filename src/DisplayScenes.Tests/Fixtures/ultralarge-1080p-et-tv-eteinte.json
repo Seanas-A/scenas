@@ -68,7 +68,12 @@
         "RefreshRateHz": 164.999,
         "Rotation": "Identity",
         "Scaling": "Identity",
-        "IsCloneMember": false
+        "IsCloneMember": false,
+        "Scale": {
+          "CurrentPercent": 125,
+          "RecommendedPercent": 100,
+          "MaximumPercent": 225
+        }
       },
       {
         "SourceAdapter": 0,
@@ -87,7 +92,12 @@
         "RefreshRateHz": 143.981,
         "Rotation": "Identity",
         "Scaling": "Identity",
-        "IsCloneMember": false
+        "IsCloneMember": false,
+        "Scale": {
+          "CurrentPercent": 100,
+          "RecommendedPercent": 100,
+          "MaximumPercent": 175
+        }
       }
     ]
   },
@@ -1343,19 +1353,19 @@
   "Timings": [
     {
       "Call": "écrans : sorties connues et écrans allumés",
-      "Milliseconds": 42.4
+      "Milliseconds": 41.5
     },
     {
       "Call": "écrans : modes des écrans allumés",
-      "Milliseconds": 96.4
+      "Milliseconds": 93.3
     },
     {
       "Call": "audio : liste des sorties",
-      "Milliseconds": 2888.5
+      "Milliseconds": 3071.3
     },
     {
       "Call": "audio : sortie par défaut",
-      "Milliseconds": 2820.5
+      "Milliseconds": 2939.6
     }
   ]
 }

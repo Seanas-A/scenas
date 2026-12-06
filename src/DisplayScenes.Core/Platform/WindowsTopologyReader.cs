@@ -39,7 +39,11 @@ public static class WindowsTopologyReader
                     : null,
                 Rotation: path.TargetsInfo.Length > 0 ? path.TargetsInfo[0].Rotation.ToString() : null,
                 Scaling: path.TargetsInfo.Length > 0 ? path.TargetsInfo[0].Scaling.ToString() : null,
-                IsCloneMember: path.IsCloneMember)).ToList());
+                IsCloneMember: path.IsCloneMember,
+                Scale: WindowsScaling.Read(
+                    path.DisplaySource.Adapter.AdapterId.LowPart,
+                    path.DisplaySource.Adapter.AdapterId.HighPart,
+                    path.DisplaySource.SourceId))).ToList());
     }
 
     /// <summary>Les modes d'affichage proposés par chaque écran allumé, dans l'ordre des écrans
