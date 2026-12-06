@@ -1,3 +1,5 @@
+using DisplayScenes.Core.Display;
+
 namespace DisplayScenes.Core.DisplayRegistry;
 
 /// <summary>Projection d'un écran du registre pour l'UI : son entrée + son état live actuel, sans
@@ -11,4 +13,8 @@ public sealed record DisplayStatus(
     int? CurrentResolutionHeight,
     double? CurrentRefreshRateHz,
     int CurrentPositionX,
-    int CurrentPositionY);
+    int CurrentPositionY)
+{
+    /// <summary>Ce que l'écran sait afficher, et ce qu'« automatique » y veut dire.</summary>
+    public ModeCatalog Modes { get; } = ModeCatalog.From(Entry.KnownModes, Entry.PreferredMode);
+}

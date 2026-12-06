@@ -1,3 +1,4 @@
+using DisplayScenes.Core.Display;
 using WindowsDisplayAPI.DisplayConfig;
 
 namespace DisplayScenes.Core.DisplayRegistry;
@@ -44,6 +45,7 @@ public static class DisplayRegistryScanner
                 }
 
                 entry.LastSeen = DateTimeOffset.Now;
+                entry.PreferredMode = ReadPreferredMode(target) ?? entry.PreferredMode;
                 var active = activePaths.FirstOrDefault(p => p.TargetsInfo.Any(t =>
                     t.DisplayTarget.Adapter.Equals(target.Adapter) && t.DisplayTarget.TargetId == target.TargetId));
                 if (active is not null)
@@ -51,6 +53,13 @@ public static class DisplayRegistryScanner
                     entry.LastKnownResolutionWidth = active.Resolution.Width;
                     entry.LastKnownResolutionHeight = active.Resolution.Height;
                     entry.LastKnownRefreshRateHz = active.TargetsInfo[0].SignalInfo.VerticalSyncFrequencyInMillihertz / 1000.0;
+
+                    // Lister les modes coûte quelques dizaines de millisecondes par écran : on ne
+                    // le refait que si la liste gardée ne connaît pas la résolution en cours.
+                    var current = new DisplayMode(active.Resolution.Width, active.Resolution.Height,
+                        (int)Math.Round(entry.LastKnownRefreshRateHz.Value));
+                    if (entry.KnownModes.All(mode => mode.Size != current.Size))
+                        entry.KnownModes = ReadModes(active).Append(current).Distinct().ToList();
                 }
 
                 liveTargetsByEntryId[id] = target;
@@ -58,6 +67,30 @@ public static class DisplayRegistryScanner
         }
 
         return new ScanResult(updated, liveTargetsByEntryId, notices);
+    }
+
+    private static DisplayMode? ReadPreferredMode(PathDisplayTarget target)
+    {
+        try
+        {
+            var size = target.PreferredResolution;
+            var hz = (int)Math.Round(target.PreferredSignalMode.VerticalSyncFrequencyInMillihertz / 1000.0);
+            return new DisplayMode(size.Width, size.Height, hz);
+        }
+        catch (Exception) { return null; } // sortie sans EDID : pas de mode préféré
+    }
+
+    private static IEnumerable<DisplayMode> ReadModes(PathInfo active)
+    {
+        try
+        {
+            return active.DisplaySource.ToDisplayDevices()
+                .SelectMany(device => device.GetPossibleSettings())
+                .Where(setting => !setting.IsInterlaced)
+                .Select(setting => new DisplayMode(setting.Resolution.Width, setting.Resolution.Height, setting.Frequency))
+                .ToList();
+        }
+        catch (Exception) { return Array.Empty<DisplayMode>(); }
     }
 
     private static string BaseKey(PathDisplayTarget target) => $"{target.EDIDManufactureCode}:{target.EDIDProductCode}";

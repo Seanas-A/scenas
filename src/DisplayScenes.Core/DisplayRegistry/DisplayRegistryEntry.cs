@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using DisplayScenes.Core.Display;
 
 namespace DisplayScenes.Core.DisplayRegistry;
 
@@ -29,6 +30,13 @@ public sealed class DisplayRegistryEntry
     public int? LastKnownResolutionWidth { get; set; }
     public int? LastKnownResolutionHeight { get; set; }
     public double? LastKnownRefreshRateHz { get; set; }
+
+    /// <summary>Le mode que l'écran annonce comme préféré (lisible même quand il est éteint).</summary>
+    public DisplayMode? PreferredMode { get; set; }
+
+    /// <summary>Les modes relevés la dernière fois que l'écran était allumé : Windows ne les donne
+    /// que pour un écran allumé, on les garde pour pouvoir régler une scène écran éteint.</summary>
+    public List<DisplayMode> KnownModes { get; set; } = new();
 
     /// <summary>Nom affiché en priorité : le label si l'utilisateur en a mis un, sinon le nom EDID brut.</summary>
     [JsonIgnore]

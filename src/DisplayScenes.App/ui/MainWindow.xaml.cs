@@ -247,6 +247,25 @@ public partial class MainWindow : Window
         preview.SizeChanged += onSized;
         Dispatcher.BeginInvoke(() => DrawPreview(preview, scene, Math.Max(preview.ActualWidth, 260), preview.Height, interactive: false), DispatcherPriority.Loaded);
 
+        // -- le mode de chaque écran allumé : ce que la scène demande, « automatique » résolu
+        var modeLines = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        foreach (var placement in scene.Displays.Where(d => d.On))
+        {
+            var mode = SceneLayout.ModeOf(placement, StatusFor(placement.DisplayRegistryEntryId));
+            var modeText = new TextBlock
+            {
+                Text = mode is null ? "—" : $"{mode.Size} · {mode.RefreshRateHz} Hz",
+                FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(8, 0, 0, 0),
+            };
+            DockPanel.SetDock(modeText, Dock.Right);
+
+            var modeLine = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
+            modeLine.Children.Add(modeText);
+            modeLine.Children.Add(new TextBlock { Text = LabelFor(placement.DisplayRegistryEntryId), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis });
+            modeLines.Children.Add(modeLine);
+        }
+        body.Children.Add(modeLines);
+
         // -- écran(s) manquant(s) : correctif rapide sans ouvrir l'éditeur
         if (missing.Count > 0)
         {
@@ -959,34 +978,78 @@ public partial class MainWindow : Window
             topRow.Children.Add(titles);
             outer.Children.Add(topRow);
 
-            // Ligne 2 : résolution/fréquence, pleine largeur, seulement si l'écran est allumé.
+            // Ligne 2 : résolution, puis fréquence. Les fréquences proposées dépendent de la
+            // résolution retenue ; « automatique » dit toujours ce qu'il donnera.
             if (placement.On)
-            {
-                var resCombo = new ComboBox { Style = (Style)FindResource("Combo"), Height = 30, Margin = new Thickness(0, 8, 0, 0) };
-                resCombo.Items.Add("Automatique (préféré)");
-                var modes = status is not null ? DisplayRegistryQuery.GetSupportedModes(placement.DisplayRegistryEntryId, _snapshot!.Scan) : new();
-                foreach (var m in modes.DistinctBy(m => (m.Width, m.Height, m.RefreshRateHz)))
-                    resCombo.Items.Add($"{m.Width}x{m.Height}@{m.RefreshRateHz}Hz");
-                resCombo.SelectedIndex = placement.ResolutionWidth is { } rw && placement.ResolutionHeight is { } rh && placement.RefreshRateHz is { } rhz
-                    ? Math.Max(0, modes.FindIndex(m => m.Width == rw && m.Height == rh && m.RefreshRateHz == rhz) + 1)
-                    : 0;
-                resCombo.SelectionChanged += (_, _) =>
-                {
-                    if (resCombo.SelectedIndex <= 0) { placement.ResolutionWidth = null; placement.ResolutionHeight = null; placement.RefreshRateHz = null; }
-                    else
-                    {
-                        var m = modes[resCombo.SelectedIndex - 1];
-                        placement.ResolutionWidth = m.Width; placement.ResolutionHeight = m.Height; placement.RefreshRateHz = m.RefreshRateHz;
-                    }
-                    SettleEdLayout();
-                    SyncEdPreview();
-                };
-                outer.Children.Add(resCombo);
-            }
+                outer.Children.Add(BuildEdModeRow(placement, status?.Modes ?? ModeCatalog.Unknown));
 
             row.Child = outer;
             EdMonitors.Children.Add(row);
         }
+    }
+
+    private Grid BuildEdModeRow(DisplayPlacement placement, ModeCatalog modes)
+    {
+        var sizeCombo = new ComboBox { Style = (Style)FindResource("Combo"), Height = 30 };
+        var rateCombo = new ComboBox { Style = (Style)FindResource("Combo"), Height = 30 };
+        Grid.SetColumn(rateCombo, 2);
+
+        var line = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        line.Children.Add(sizeCombo);
+        line.Children.Add(rateCombo);
+
+        DisplaySize? ChosenSize() => placement.ResolutionWidth is { } w && placement.ResolutionHeight is { } h ? new DisplaySize(w, h) : null;
+
+        // Une valeur déjà dans la scène reste proposée même si l'écran ne l'annonce pas (ou plus).
+        var sizes = modes.Resolutions.ToList();
+        if (ChosenSize() is { } storedSize && !sizes.Contains(storedSize)) sizes.Insert(0, storedSize);
+
+        sizeCombo.Items.Add(modes.AutomaticResolution is { } automaticSize ? $"Automatique ({automaticSize})" : "Automatique");
+        foreach (var size in sizes) sizeCombo.Items.Add(size.ToString());
+        sizeCombo.SelectedIndex = ChosenSize() is { } chosen ? sizes.IndexOf(chosen) + 1 : 0;
+
+        var rates = new List<int>();
+        var filling = false;
+        void FillRates()
+        {
+            filling = true;
+            var size = ChosenSize() ?? modes.AutomaticResolution;
+            rates = size is { } known ? modes.RefreshRatesAt(known).ToList() : new List<int>();
+            if (placement.RefreshRateHz is { } storedRate && !rates.Contains(storedRate)) rates.Insert(0, storedRate);
+
+            rateCombo.Items.Clear();
+            rateCombo.Items.Add(size is { } s && modes.AutomaticRefreshRateAt(s) is { } automaticRate ? $"Automatique ({automaticRate} Hz)" : "Automatique");
+            foreach (var rate in rates) rateCombo.Items.Add($"{rate} Hz");
+            rateCombo.SelectedIndex = placement.RefreshRateHz is { } chosenRate ? rates.IndexOf(chosenRate) + 1 : 0;
+            filling = false;
+        }
+        FillRates();
+
+        sizeCombo.SelectionChanged += (_, _) =>
+        {
+            var picked = sizeCombo.SelectedIndex <= 0 ? (DisplaySize?)null : sizes[sizeCombo.SelectedIndex - 1];
+            placement.ResolutionWidth = picked?.Width;
+            placement.ResolutionHeight = picked?.Height;
+
+            // Une fréquence choisie qui n'existe pas à la nouvelle résolution repasse en automatique.
+            var size = picked ?? modes.AutomaticResolution;
+            if (placement.RefreshRateHz is { } kept && (size is not { } known || !modes.RefreshRatesAt(known).Contains(kept)))
+                placement.RefreshRateHz = null;
+
+            FillRates();
+            SettleEdLayout();
+            SyncEdPreview();
+        };
+        rateCombo.SelectionChanged += (_, _) =>
+        {
+            if (filling) return;
+            placement.RefreshRateHz = rateCombo.SelectedIndex <= 0 ? null : rates[rateCombo.SelectedIndex - 1];
+        };
+
+        return line;
     }
 
     /// <summary>Après un changement qui n'est pas un glisser (écran allumé ou éteint, écran

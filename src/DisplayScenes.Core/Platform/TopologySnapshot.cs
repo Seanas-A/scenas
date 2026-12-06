@@ -44,6 +44,3 @@ public sealed record ActivePathSnapshot(
     string? Scaling,
     bool IsCloneMember,
     ScaleSnapshot? Scale = null);
-
-/// <summary>Un mode d'affichage proposé par un écran allumé.</summary>
-public sealed record DisplayModeSnapshot(int Width, int Height, int RefreshRateHz);

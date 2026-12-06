@@ -4,8 +4,8 @@ using WindowsDisplayAPI.DisplayConfig;
 
 namespace DisplayScenes.Core.DisplayRegistry;
 
-/// <summary>Point d'entrée en lecture pour l'UI : état courant de tous les écrans du registre,
-/// et modes résolution/fréquence disponibles pour un écran précis. Les surcharges sans scan
+/// <summary>Point d'entrée en lecture pour l'UI : état courant de tous les écrans du registre.
+/// Les surcharges sans scan
 /// scannent et sauvegardent le registre à chaque appel ; celles qui prennent un ScanResult déjà
 /// calculé (cf. SceneEngine.Snapshot) l'évitent, pour ne pas refaire la même lecture matérielle et
 /// la même écriture disque une fois par carte ou par écran affiché.</summary>
@@ -43,34 +43,5 @@ public static class DisplayRegistryQuery
                 CurrentPositionX: activePath?.Position.X ?? 0,
                 CurrentPositionY: activePath?.Position.Y ?? 0);
         }).ToList();
-    }
-
-    /// <summary>Couples résolution/fréquence que l'écran supporte réellement (énumération GDI), ou
-    /// une liste réduite à sa seule résolution préférée EDID s'il n'est pas actuellement allumé —
-    /// Windows ne permet d'énumérer les modes complets que pour un écran actif.</summary>
-    public static List<(int Width, int Height, int RefreshRateHz)> GetSupportedModes(string displayRegistryEntryId) =>
-        GetSupportedModes(displayRegistryEntryId, DisplayRegistryScanner.Scan(DisplayRegistryStore.Load()));
-
-    public static List<(int Width, int Height, int RefreshRateHz)> GetSupportedModes(string displayRegistryEntryId, DisplayRegistryScanner.ScanResult scan)
-    {
-        if (!scan.LiveTargetsByEntryId.TryGetValue(displayRegistryEntryId, out var target))
-            return new List<(int, int, int)>();
-
-        var activePath = PathInfo.GetActivePaths()
-            .FirstOrDefault(p => p.TargetsInfo.Any(t => t.DisplayTarget.Adapter.Equals(target.Adapter) && t.DisplayTarget.TargetId == target.TargetId));
-
-        if (activePath is null)
-        {
-            var preferred = target.PreferredResolution;
-            return new List<(int, int, int)> { (preferred.Width, preferred.Height, (int)(target.PreferredSignalMode.VerticalSyncFrequencyInMillihertz / 1000)) };
-        }
-
-        return activePath.DisplaySource.ToDisplayDevices()
-            .SelectMany(device => device.GetPossibleSettings())
-            .Select(s => (s.Resolution.Width, s.Resolution.Height, s.Frequency))
-            .Distinct()
-            .OrderByDescending(m => m.Item1 * m.Item2)
-            .ThenByDescending(m => m.Item3)
-            .ToList();
     }
 }

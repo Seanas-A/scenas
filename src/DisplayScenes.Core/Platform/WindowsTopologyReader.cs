@@ -1,3 +1,4 @@
+using DisplayScenes.Core.Display;
 using WindowsDisplayAPI.DisplayConfig;
 
 namespace DisplayScenes.Core.Platform;
@@ -48,11 +49,11 @@ public static class WindowsTopologyReader
 
     /// <summary>Les modes d'affichage proposés par chaque écran allumé, dans l'ordre des écrans
     /// allumés de <see cref="Capture"/>. Windows ne sait les énumérer que pour un écran allumé.</summary>
-    public static IReadOnlyList<IReadOnlyList<DisplayModeSnapshot>> CaptureModesOfActivePaths() =>
+    public static IReadOnlyList<IReadOnlyList<DisplayMode>> CaptureModesOfActivePaths() =>
         PathInfo.GetActivePaths()
-            .Select(path => (IReadOnlyList<DisplayModeSnapshot>)path.DisplaySource.ToDisplayDevices()
+            .Select(path => (IReadOnlyList<DisplayMode>)path.DisplaySource.ToDisplayDevices()
                 .SelectMany(device => device.GetPossibleSettings())
-                .Select(setting => new DisplayModeSnapshot(setting.Resolution.Width, setting.Resolution.Height, setting.Frequency))
+                .Select(setting => new DisplayMode(setting.Resolution.Width, setting.Resolution.Height, setting.Frequency))
                 .Distinct()
                 .OrderByDescending(mode => (long)mode.Width * mode.Height)
                 .ThenByDescending(mode => mode.RefreshRateHz)

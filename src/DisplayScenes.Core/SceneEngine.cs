@@ -18,7 +18,7 @@ public static class SceneEngine
         DisplayRegistryStore.Save(scan.Registry);
 
         var notices = new List<string>(scan.Notices);
-        notices.AddRange(SceneResolver.Apply(scene, scan.LiveTargetsByEntryId));
+        notices.AddRange(SceneResolver.Apply(scene, scan));
 
         if (!string.IsNullOrWhiteSpace(scene.AudioNamePattern))
             AudioEngine.TrySetDefaultPlayback(scene.AudioNamePattern);

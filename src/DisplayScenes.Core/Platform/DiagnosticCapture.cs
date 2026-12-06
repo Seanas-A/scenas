@@ -1,3 +1,4 @@
+using DisplayScenes.Core.Display;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
@@ -10,7 +11,7 @@ public sealed record DiagnosticCapture(
     string OperatingSystem,
     string Runtime,
     TopologySnapshot Topology,
-    IReadOnlyList<IReadOnlyList<DisplayModeSnapshot>> ModesOfActivePaths,
+    IReadOnlyList<IReadOnlyList<DisplayMode>> ModesOfActivePaths,
     AudioSnapshot Audio,
     IReadOnlyList<CallTiming> Timings);
 

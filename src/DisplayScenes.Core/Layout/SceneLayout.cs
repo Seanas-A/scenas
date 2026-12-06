@@ -1,3 +1,4 @@
+using DisplayScenes.Core.Display;
 using DisplayScenes.Core.DisplayRegistry;
 using DisplayScenes.Core.Models;
 
@@ -8,11 +9,17 @@ namespace DisplayScenes.Core.Layout;
 /// allumés ; un écran éteint n'a pas de place dans le bureau Windows.</summary>
 public static class SceneLayout
 {
-    /// <summary>Taille d'un écran telle que la scène la demande : la résolution choisie dans la
-    /// scène, sinon celle que l'écran a en ce moment, sinon la dernière connue.</summary>
-    public static (int Width, int Height) SizeOf(DisplayPlacement placement, DisplayStatus? status) => (
-        placement.ResolutionWidth ?? status?.CurrentResolutionWidth ?? status?.Entry.LastKnownResolutionWidth ?? 1920,
-        placement.ResolutionHeight ?? status?.CurrentResolutionHeight ?? status?.Entry.LastKnownResolutionHeight ?? 1080);
+    /// <summary>Le mode qu'un écran prendra dans la scène : ce qu'elle demande, complété par ce
+    /// qu'« automatique » désigne pour cet écran. Null si on ne sait rien de l'écran.</summary>
+    public static DisplayMode? ModeOf(DisplayPlacement placement, DisplayStatus? status) =>
+        (status?.Modes ?? ModeCatalog.Unknown).Resolve(placement.ResolutionWidth, placement.ResolutionHeight, placement.RefreshRateHz);
+
+    /// <summary>Taille d'un écran telle que la scène la demande ; pour un écran dont on ne sait
+    /// rien, sa dernière taille connue, sinon une taille courante.</summary>
+    public static (int Width, int Height) SizeOf(DisplayPlacement placement, DisplayStatus? status) =>
+        ModeOf(placement, status) is { } mode
+            ? (mode.Width, mode.Height)
+            : (status?.Entry.LastKnownResolutionWidth ?? 1920, status?.Entry.LastKnownResolutionHeight ?? 1080);
 
     /// <summary>Les écrans allumés de la scène, en pixels réels, dans l'ordre de la scène.</summary>
     public static IReadOnlyList<ScreenRect> ActiveRects(

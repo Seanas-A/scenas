@@ -33,20 +33,6 @@ public static class DisplayEngine
             .ToList();
     }
 
-    /// <summary>Le signal "préféré" que rapporte l'EDID n'est pas toujours le meilleur : certains
-    /// téléviseurs annoncent 3840x2160 à 30 Hz comme préféré alors qu'ils gèrent très bien le
-    /// 60 Hz. En dessous de 50 Hz à sa résolution préférée, on demande 60 Hz explicitement plutôt
-    /// que de suivre l'EDID les yeux fermés. Interne : réutilisé par
-    /// SceneResolver quand une scène ne précise pas de fréquence pour un écran qui s'allume.</summary>
-    internal static PathTargetSignalInfo BestSignalMode(PathDisplayTarget target)
-    {
-        var preferred = target.PreferredSignalMode;
-        if (preferred.VerticalSyncFrequencyInMillihertz >= 50_000) return preferred;
-
-        var res = target.PreferredResolution;
-        return new PathTargetSignalInfo(res, res, 60_000UL, preferred.ScanLineOrdering);
-    }
-
     internal static string TargetName(PathInfo p) =>
         p.TargetsInfo.Length > 0 ? SafeFriendlyName(p.TargetsInfo[0].DisplayTarget) : "(sans cible)";
 

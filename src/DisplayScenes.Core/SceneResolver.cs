@@ -1,5 +1,6 @@
 using System.Drawing;
 using DisplayScenes.Core.Display;
+using DisplayScenes.Core.DisplayRegistry;
 using DisplayScenes.Core.Models;
 using WindowsDisplayAPI.DisplayConfig;
 using WindowsDisplayAPI.Native.DisplayConfig;
@@ -15,7 +16,8 @@ namespace DisplayScenes.Core;
 ///   - pas de principal valide déclaré -> le premier écran résolu est choisi, annoncé ;
 ///   - un écran déjà actif n'est jamais repositionné ni reconstruit (position/résolution/fréquence
 ///     réelles préservées) ; un écran qui s'allume prend la position déclarée dans la scène, et sa
-///     résolution/fréquence déclarées ou, à défaut, ses valeurs EDID préférées ;
+///     résolution/fréquence déclarées ou, à défaut, celles qu'« automatique » désigne
+///     (voir ModeCatalog) ;
 ///   - le primaire doit être en (0,0) : translation en bloc de tout le groupe si besoin, ce qui
 ///     préserve les positions relatives au lieu de les recalculer.
 /// </summary>
@@ -23,8 +25,9 @@ public static class SceneResolver
 {
     public sealed record ResolvedTopology(List<PathInfo> Paths, List<string> Notices, HashSet<string> SkippedEntryIds);
 
-    public static ResolvedTopology Resolve(Scene scene, Dictionary<string, PathDisplayTarget> liveTargetsByEntryId)
+    public static ResolvedTopology Resolve(Scene scene, DisplayRegistryScanner.ScanResult scan)
     {
+        var liveTargetsByEntryId = scan.LiveTargetsByEntryId;
         var notices = new List<string>();
         var skipped = new HashSet<string>();
         var activePaths = PathInfo.GetActivePaths();
@@ -64,13 +67,19 @@ public static class SceneResolver
                 continue;
             }
 
-            var resolution = placement.ResolutionWidth is { } w && placement.ResolutionHeight is { } h
-                ? new Size(w, h)
-                : target.PreferredResolution;
+            var entry = scan.Registry.First(e => e.Id == placement.DisplayRegistryEntryId);
+            var mode = ModeCatalog.From(entry.KnownModes, entry.PreferredMode)
+                           .Resolve(placement.ResolutionWidth, placement.ResolutionHeight, placement.RefreshRateHz)
+                       ?? throw new DisplaySceneException($"Écran '{entry.DisplayLabel}' : aucun mode d'affichage connu.");
+
+            var resolution = new Size(mode.Width, mode.Height);
             var position = new Point(placement.PositionX, placement.PositionY);
-            var signal = placement.RefreshRateHz is { } hz
-                ? new PathTargetSignalInfo(resolution, resolution, (ulong)hz * 1000UL, target.PreferredSignalMode.ScanLineOrdering)
-                : DisplayEngine.BestSignalMode(target);
+            // Le mode préféré de l'écran est demandé avec ses réglages exacts, tels qu'il les
+            // annonce ; tout autre mode est décrit par sa taille et sa fréquence, et Windows
+            // complète le reste.
+            var signal = mode == entry.PreferredMode
+                ? target.PreferredSignalMode
+                : new PathTargetSignalInfo(resolution, resolution, (ulong)mode.RefreshRateHz * 1000UL, target.PreferredSignalMode.ScanLineOrdering);
 
             var source = new PathDisplaySource(target.Adapter, NextFreeSourceId(target.Adapter));
             var targetInfo = new PathTargetInfo(target, signal, DisplayConfigRotation.Identity, DisplayConfigScaling.Identity);
@@ -99,16 +108,16 @@ public static class SceneResolver
 
     /// <summary>Valide la topologie résolue SANS la toucher (SDC_VALIDATE sous-jacent). Permet de
     /// vérifier qu'une scène est réalisable sans y être physiquement, ni risquer l'écran.</summary>
-    public static bool Validate(Scene scene, Dictionary<string, PathDisplayTarget> liveTargetsByEntryId, out List<string> notices)
+    public static bool Validate(Scene scene, DisplayRegistryScanner.ScanResult scan, out List<string> notices)
     {
-        var resolvedTopology = Resolve(scene, liveTargetsByEntryId);
+        var resolvedTopology = Resolve(scene, scan);
         notices = resolvedTopology.Notices;
         return PathInfo.ValidatePathInfos(resolvedTopology.Paths, allowChanges: true);
     }
 
-    public static List<string> Apply(Scene scene, Dictionary<string, PathDisplayTarget> liveTargetsByEntryId)
+    public static List<string> Apply(Scene scene, DisplayRegistryScanner.ScanResult scan)
     {
-        var resolvedTopology = Resolve(scene, liveTargetsByEntryId);
+        var resolvedTopology = Resolve(scene, scan);
         // saveToDatabase : écrit la config dans la base persistante de Windows (par jeu d'écrans
         // exact, via leur EDID), pour qu'elle survive à un redémarrage. forceModeEnumeration :
         // laisse Windows valider/compléter les timings exacts plutôt que d'exiger que nos signaux
