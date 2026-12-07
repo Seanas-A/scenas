@@ -1,38 +1,59 @@
-# Scènes d'écrans
+# Scenas
 
-Bascule entre des configurations d'écrans préconfigurées (scènes) en un clic, un raccourci
-clavier ou depuis l'icône de la zone de notification. Gère la topologie des écrans (allumé/éteint,
-principal, position, résolution, fréquence), l'audio par défaut, et persiste la configuration au
-redémarrage de Windows.
+Bascule entre des configurations d'écrans (des « scènes ») en un clic, par un raccourci clavier ou
+depuis l'icône de la zone de notification. Une scène dit quels écrans sont allumés, lequel est
+principal, leur place, leur résolution, leur fréquence, et quelle sortie audio utiliser.
 
-> **État du projet** : refonte en cours. Il n'existe pas encore de version installable ; le code
-> se compile à la main (voir « Build et publication »). Licence : [MIT](LICENSE).
+Pour Windows (essayé sur Windows 11 seulement). Licence : [MIT](LICENSE).
 
-Générique : aucun écran n'est codé en dur. L'app découvre les écrans réels et les garde dans un
-registre persistant ; les scènes référencent ce registre, pas des noms de matériel.
+## Installer
+
+1. Télécharger `Scenas-win-Setup.exe` sur la page
+   [Releases](https://github.com/Seanas-A/scenas/releases/latest).
+2. Le lancer. L'installation se fait pour l'utilisateur courant, sans droits administrateur ; si
+   .NET 8 n'est pas sur la machine, l'installeur le propose.
+3. Scenas s'ouvre avec une première scène, « Par défaut », qui reproduit les écrans et le son
+   tels qu'ils sont. Il reste à en créer d'autres.
+
+À savoir :
+
+- L'installeur n'est pas signé : Windows affiche « Windows a protégé votre ordinateur ». Il faut
+  cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
+- **Le projet n'a été essayé que sur une seule configuration** (trois écrans, une carte
+  graphique). Les écrans en portrait ne sont pas gérés. En cas de souci sur une autre machine, une
+  [capture de diagnostic](#diagnostic-et-captures-réelles) jointe à un ticket est l'aide la plus utile.
+- Les mises à jour sont cherchées à l'ouverture de la fenêtre et téléchargées en arrière-plan ;
+  un bouton « Installer la version… » apparaît alors en bas à gauche. Rien ne s'installe sans ce
+  clic, sauf une mise à jour déjà téléchargée, appliquée au lancement suivant.
+- Désinstaller (Paramètres Windows → Applications) retire le programme et son démarrage
+  automatique. Les scènes et les réglages restent dans `%APPDATA%\Scenas`.
+
+Aucun écran n'est codé en dur : l'application découvre les écrans réels et les garde dans un
+registre ; les scènes référencent ce registre, pas des noms de matériel.
 
 ## Structure
 
 ```
 src/
-  DisplayScenes.Core/          Moteur : registre d'écrans (DisplayRegistry), plan d'une scène
+  Scenas.Core/          Moteur : registre d'écrans (DisplayRegistry), plan d'une scène
                                 (ScenePlanner) et son envoi à Windows (WindowsTopologyWriter), audio,
-                                stockage JSON, migration v1→v2, raccourcis, démarrage auto.
-  DisplayScenes.Tray/          Process résident (WinForms) : icône, menu, raccourcis globaux,
+                                stockage JSON, raccourcis, démarrage auto.
+  Scenas.Tray/          Process résident (WinForms) : icône, menu, raccourcis globaux,
                                 filet de sécurité pour les scènes risquées. ~38 Mo de RAM.
-  DisplayScenes.App/           Fenêtre de gestion (WPF) : cartes de scènes (aperçu à l'échelle
+  Scenas.App/           Fenêtre de gestion (WPF) : cartes de scènes (aperçu à l'échelle
                                 réelle), éditeur avec canevas de positionnement par glisser-
-                                déposer, réglages. Lancée à la demande depuis le tray.
-  DisplayScenes.EngineTest/    Diagnostic en ligne de commande, lecture seule : liste les écrans
+                                déposer, réglages, mises à jour. C'est `Scenas.exe` ; elle
+                                lance le programme résident s'il ne tourne pas.
+  Scenas.EngineTest/    Diagnostic en ligne de commande, lecture seule : liste les écrans
                                 réels, enregistre une capture, chronomètre les appels Windows.
-  DisplayScenes.Tests/         Tests automatisés (`dotnet test src/DisplayScenes.sln`), lancés
+  Scenas.Tests/         Tests automatisés (`dotnet test src/Scenas.sln`), lancés
                                 aussi à chaque push par GitHub Actions.
 ```
 
 Pas d'IPC entre Tray et App : chaque process relit l'état réel des écrans à chaque besoin.
 `scenes.json`, `settings.json` et `displays.json` sont surveillés par le Tray (rechargement à chaud).
 
-## La disposition des écrans (`DisplayScenes.Core/Layout`)
+## La disposition des écrans (`Scenas.Core/Layout`)
 
 Toute la géométrie est en pixels réels, dans des fonctions pures sans interface ; le dessin de
 l'éditeur n'en est qu'une vue.
@@ -54,7 +75,7 @@ l'éditeur n'en est qu'une vue.
 Les garanties (résultat toujours valide, disposition valide inchangée, indépendance à l'ordre des
 écrans) sont vérifiées sur des milliers de dispositions aléatoires ; les comportements attendus
 (écran détaché en diagonale, écran du milieu déplacé, lâcher sur une jonction, échange) sont
-décrits un par un dans `DisplayScenes.Tests/Layout/LayoutScenarioTests.cs`.
+décrits un par un dans `Scenas.Tests/Layout/LayoutScenarioTests.cs`.
 
 ## Diagnostic et captures réelles
 
@@ -62,18 +83,18 @@ L'application a été développée sur une seule machine. Pour la tester sur des
 n'a pas sous la main, l'outil de diagnostic enregistre ce que Windows renvoie réellement :
 
 ```powershell
-dotnet run --project src\DisplayScenes.EngineTest -c Release -- capture ma-machine.json
-dotnet run --project src\DisplayScenes.EngineTest -c Release -- perf
-dotnet run --project src\DisplayScenes.EngineTest -c Release -- probe
-dotnet run --project src\DisplayScenes.EngineTest -c Release -- scenes
-dotnet run --project src\DisplayScenes.EngineTest -c Release -- audio
+dotnet run --project src\Scenas.EngineTest -c Release -- capture ma-machine.json
+dotnet run --project src\Scenas.EngineTest -c Release -- perf
+dotnet run --project src\Scenas.EngineTest -c Release -- probe
+dotnet run --project src\Scenas.EngineTest -c Release -- scenes
+dotnet run --project src\Scenas.EngineTest -c Release -- audio
 ```
 
 - `capture` écrit un fichier JSON : sorties vidéo connues, écrans allumés (position, taille,
   fréquence, rotation), modes proposés, sorties audio, durée de chaque appel. Il ne contient ni nom
   de machine ni chemin système, et rien qui désigne le matériel : marques, modèles et noms des
   écrans et des sorties audio sont remplacés par des pseudonymes (deux écrans du même modèle
-  gardent le même). `--noms-reels` les garde, pour un diagnostic chez soi. Déposé dans `src/DisplayScenes.Tests/Fixtures/`, il devient un jeu d'essai : les
+  gardent le même). `--noms-reels` les garde, pour un diagnostic chez soi. Déposé dans `src/Scenas.Tests/Fixtures/`, il devient un jeu d'essai : les
   tests le rejouent sans le matériel. **Une capture d'une autre configuration est la contribution
   la plus utile au projet.**
 - `perf` affiche la durée des appels Windows utilisés par l'application.
@@ -107,25 +128,21 @@ Les scènes (`scenes.json`) référencent des identifiants du registre, jamais d
 
 ## Données utilisateur
 
-`%LOCALAPPDATA%\DisplayScenes\`
-- `scenes.json`, `settings.json`, `displays.json` — état de l'utilisateur.
-- `bin\DisplayScenes.Tray\`, `bin\DisplayScenes.App\` — binaires publiés (emplacement
-  d'installation stable, distinct des dossiers `bin\` de développement sous `src\`).
+`%APPDATA%\Scenas\` : `scenes.json`, `settings.json`, `displays.json`. Hors du dossier
+d'installation (`%LOCALAPPDATA%\Scenas\`), donc conservées par les mises à jour et par une
+désinstallation.
 
-Raccourci de lancement : menu Démarrer → « Scenes decrans ». Démarrage automatique au boot
-réglable dans l'app (Réglages).
-
-## Build et publication
+## Compiler et publier
 
 ```powershell
-dotnet build src\DisplayScenes.sln
-
-dotnet publish src\DisplayScenes.Tray -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
-dotnet publish src\DisplayScenes.App  -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true
+dotnet test src\Scenas.sln -c Release
+dotnet run --project src\Scenas.App
 ```
 
-Puis copier le contenu de chaque `bin\Release\net8.0-windows\win-x64\publish\` vers
-`%LOCALAPPDATA%\DisplayScenes\bin\DisplayScenes.Tray\` / `bin\DisplayScenes.App\`.
+Une version se publie en poussant une étiquette : `git tag v0.2.0 && git push origin v0.2.0`.
+GitHub Actions (`.github/workflows/release.yml`) lance les tests, publie la fenêtre et le programme
+résident dans un même dossier, fabrique l'installeur avec [Velopack](https://velopack.io) et le
+dépose dans les Releases, où les applications installées le trouvent.
 
 ## Points techniques à connaître
 

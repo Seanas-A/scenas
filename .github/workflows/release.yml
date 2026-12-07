@@ -1,0 +1,55 @@
+name: Publication
+
+# Pousser une étiquette vX.Y.Z fabrique l'installeur de cette version et le publie dans les
+# « Releases » du dépôt. C'est là que l'application installée cherche ses mises à jour.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  VPK_VERSION: 1.2.161 # la même que le paquet Velopack référencé par l'application
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Version tirée de l'étiquette
+        id: version
+        shell: bash
+        run: echo "number=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Tester
+        run: dotnet test src/Scenas.sln -c Release
+
+      # La fenêtre et le programme résident vont dans le même dossier : ils partagent le moteur.
+      - name: Publier la fenêtre
+        run: dotnet publish src/Scenas.App -c Release -r win-x64 --self-contained false -p:Version=${{ steps.version.outputs.number }} -o publish
+      - name: Publier le programme résident
+        run: dotnet publish src/Scenas.Tray -c Release -r win-x64 --self-contained false -p:Version=${{ steps.version.outputs.number }} -o publish
+
+      - name: Installer l'outil d'empaquetage
+        run: dotnet tool install -g vpk --version ${{ env.VPK_VERSION }}
+
+      # Les versions déjà publiées, pour que la mise à jour ne télécharge que la différence.
+      - name: Récupérer les versions précédentes
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Fabriquer l'installeur
+        run: >
+          vpk pack --packId Scenas --packVersion ${{ steps.version.outputs.number }}
+          --packDir publish --mainExe Scenas.exe --runtime win-x64
+          --packTitle Scenas --packAuthors Seanas-A --icon src/Scenas.App/ui/AppIcon.ico
+          --framework net8.0-x64-desktop --shortcuts StartMenuRoot
+
+      - name: Publier sur GitHub
+        run: >
+          vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }}
+          --publish --releaseName "Scenas ${{ steps.version.outputs.number }}" --tag ${{ github.ref_name }}

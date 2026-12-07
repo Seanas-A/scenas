@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <!-- La version de l'application. La publication (étiquette vX.Y.Z) la fournit ; cette valeur
+         sert aux compilations locales. -->
+    <Version>0.1.0</Version>
+    <Product>Scenas</Product>
+    <Authors>Seanas-A</Authors>
+  </PropertyGroup>
+</Project>
