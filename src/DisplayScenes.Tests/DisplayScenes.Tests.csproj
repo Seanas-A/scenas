@@ -27,6 +27,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- La géométrie de la grille de cartes de la fenêtre : sans rien d'affiché, donc testée ici. -->
+    <Compile Include="..\DisplayScenes.App\ui\CardGridLayout.cs" Link="App\CardGridLayout.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Captures réelles (commande « capture » de l'outil de diagnostic), relues par les tests. -->
     <None Include="Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

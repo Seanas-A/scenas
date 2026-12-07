@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         };
 
         WireEvents();
+        Cards.Reordered += OnCardsReordered;
         LoadState();
         RefreshAll();
         RefreshAudioNames(); // prête avant la première ouverture de l'éditeur, sans rien bloquer
@@ -95,7 +96,7 @@ public partial class MainWindow : Window
     private void ApplyTheme(string name)
     {
         var effective = name == "system" ? SystemThemeIsDark() : name == "dark";
-        var uri = new Uri(effective ? "ui/Theme.Dark.xaml" : "ui/Theme.Light.xaml", UriKind.Relative);
+        var uri = new Uri($"/DisplayScenes.App;component/ui/Theme.{(effective ? "Dark" : "Light")}.xaml", UriKind.Relative);
         Resources.MergedDictionaries[0] = new ResourceDictionary { Source = uri };
     }
 
@@ -182,6 +183,21 @@ public partial class MainWindow : Window
         Cards.Children.Add(BuildNewCard());
     }
 
+    /// <summary>Une carte lâchée ailleurs dans la grille : les scènes prennent le même ordre,
+    /// qui est aussi celui du menu de la zone de notification.</summary>
+    private void OnCardsReordered(int from, int to)
+    {
+        CardGridLayout.Move(_scenes, from, to);
+        SceneStore.Save(_scenes);
+    }
+
+    // Toutes les cartes ont la même structure, aux mêmes hauteurs, quel que soit leur contenu :
+    // en-tête, aperçu, ligne d'infos, action.
+    private const double CardHeaderHeight = 36;
+    private const double CardInfoHeight = 26;
+    private const double CardActionHeight = 36;
+    private const double CardPreviewRatio = 0.36;
+
     private Border BuildCard(Scene scene)
     {
         var active = scene.Id == _activeId;
@@ -192,16 +208,15 @@ public partial class MainWindow : Window
         var card = new Border
         {
             Style = (Style)FindResource("CardHover"),
-            Width = 312,
-            Margin = new Thickness(0, 0, 16, 16),
             BorderThickness = new Thickness(active ? 2 : 1),
             BorderBrush = active ? brush : (Brush)FindResource("Border"),
         };
 
-        var body = new StackPanel { Margin = new Thickness(16, 14, 16, 16) };
+        // La bordure plus épaisse de la scène active ne décale pas le contenu.
+        var body = new StackPanel { Margin = new Thickness(active ? 15 : 16) };
 
-        // -- en-tête : icône, nom, résumé, menu d'actions (un seul point d'entrée, pas 3 icônes)
-        var header = new DockPanel();
+        // -- en-tête : icône, nom, menu d'actions
+        var header = new DockPanel { Height = CardHeaderHeight };
         var iconBadge = new Border
         {
             Width = 36, Height = 36, CornerRadius = new CornerRadius(10),
@@ -215,7 +230,7 @@ public partial class MainWindow : Window
         DockPanel.SetDock(iconBadge, Dock.Left);
         header.Children.Add(iconBadge);
 
-        var menuBtn = new Button { Style = (Style)FindResource("BtnIcon"), Content = "", VerticalAlignment = VerticalAlignment.Top, ToolTip = "Actions" };
+        var menuBtn = new Button { Style = (Style)FindResource("BtnIcon"), Content = "", VerticalAlignment = VerticalAlignment.Center, ToolTip = "Actions" };
         var cardMenu = new ContextMenu();
         var editItem = new MenuItem { Header = "Modifier" };
         editItem.Click += (_, _) => OpenEditor(scene.Id);
@@ -231,50 +246,96 @@ public partial class MainWindow : Window
         DockPanel.SetDock(menuBtn, Dock.Right);
         header.Children.Add(menuBtn);
 
-        var titleBox = new StackPanel { Margin = new Thickness(11, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        titleBox.Children.Add(new TextBlock { Text = scene.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        var summary = string.Join(" + ", scene.Displays.Where(d => d.On).Select(d => Short(LabelFor(d.DisplayRegistryEntryId))));
-        titleBox.Children.Add(new TextBlock { Text = summary, FontSize = 12, Foreground = (Brush)FindResource("TextDim"), TextTrimming = TextTrimming.CharacterEllipsis });
-        header.Children.Add(titleBox);
-
+        header.Children.Add(new TextBlock
+        {
+            Text = scene.Name, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(11, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
+        });
         body.Children.Add(header);
 
-        // -- aperçu de la disposition réelle (tailles/positions relatives, pas juste gauche/droite)
-        var preview = new Canvas { ClipToBounds = true, Height = 104, Margin = new Thickness(0, 12, 0, 0) };
-        body.Children.Add(preview);
-        SizeChangedEventHandler onSized = null!;
-        onSized = (_, _) => { DrawPreview(preview, scene, preview.ActualWidth, preview.ActualHeight, interactive: false); preview.SizeChanged -= onSized; };
-        preview.SizeChanged += onSized;
-        Dispatcher.BeginInvoke(() => DrawPreview(preview, scene, Math.Max(preview.ActualWidth, 260), preview.Height, interactive: false), DispatcherPriority.Loaded);
+        // -- aperçu : la disposition à l'échelle, chaque écran affichant son mode. Sa hauteur
+        //    suit la largeur de la carte ; un avertissement éventuel se loge dans son cadre.
+        var preview = new Canvas { ClipToBounds = true };
+        preview.SizeChanged += (_, _) => DrawPreview(preview, scene, preview.ActualWidth, preview.ActualHeight, interactive: false);
 
-        // -- le mode de chaque écran allumé : ce que la scène demande, « automatique » résolu
-        var modeLines = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        foreach (var placement in scene.Displays.Where(d => d.On))
+        var stage = new DockPanel();
+        if (CardNotice(scene, missing) is { } notice)
         {
-            var mode = SceneLayout.ModeOf(placement, StatusFor(placement.DisplayRegistryEntryId));
-            var modeText = new TextBlock
-            {
-                Text = mode is null ? "—" : $"{mode.Size} · {mode.RefreshRateHz} Hz",
-                FontSize = 11.5, Foreground = (Brush)FindResource("TextDim"), Margin = new Thickness(8, 0, 0, 0),
-            };
-            DockPanel.SetDock(modeText, Dock.Right);
-
-            var modeLine = new DockPanel { Margin = new Thickness(0, 2, 0, 0) };
-            modeLine.Children.Add(modeText);
-            modeLine.Children.Add(new TextBlock { Text = LabelFor(placement.DisplayRegistryEntryId), FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis });
-            modeLines.Children.Add(modeLine);
+            DockPanel.SetDock(notice, Dock.Bottom);
+            stage.Children.Add(notice);
         }
-        body.Children.Add(modeLines);
+        stage.Children.Add(preview);
 
-        // -- écran(s) manquant(s) : correctif rapide sans ouvrir l'éditeur
+        body.Children.Add(new AspectRatioBox
+        {
+            Ratio = CardPreviewRatio, Margin = new Thickness(0, 12, 0, 0),
+            Child = new Border { Background = (Brush)FindResource("Field"), CornerRadius = new CornerRadius(12), Child = stage },
+        });
+
+        // -- ligne d'infos : la sortie audio à gauche, le raccourci à droite
+        var info = new DockPanel { Height = CardInfoHeight, Margin = new Thickness(0, 10, 0, 0), LastChildFill = false };
+        if (!string.IsNullOrEmpty(scene.Hotkey))
+        {
+            var hotkeyChip = BuildChip("", scene.Hotkey);
+            hotkeyChip.Margin = new Thickness(8, 0, 0, 0);
+            hotkeyChip.ToolTip = "Raccourci clavier";
+            DockPanel.SetDock(hotkeyChip, Dock.Right);
+            info.Children.Add(hotkeyChip);
+        }
+        if (!string.IsNullOrEmpty(scene.AudioNamePattern))
+        {
+            var audioChip = BuildChip("", ShortAudio(scene.AudioNamePattern));
+            audioChip.Margin = new Thickness(0);
+            audioChip.ToolTip = "Sortie audio : " + scene.AudioNamePattern.Trim('*');
+            DockPanel.SetDock(audioChip, Dock.Left);
+            info.Children.Add(audioChip);
+        }
+        body.Children.Add(info);
+
+        // -- action principale : pleine largeur, état clair
+        if (active)
+        {
+            var activeText = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, FontWeight = FontWeights.SemiBold };
+            activeText.Inlines.Add(new Run("●  ") { Foreground = (Brush)FindResource("Ok") });
+            activeText.Inlines.Add(new Run("Scène active"));
+            body.Children.Add(new Border
+            {
+                Background = (Brush)FindResource("Field"), CornerRadius = new CornerRadius(10),
+                Height = CardActionHeight, Margin = new Thickness(0, 10, 0, 0), Child = activeText,
+            });
+        }
+        else
+        {
+            var applyBtn = new Button
+            {
+                Style = (Style)FindResource("BtnPrimary"), Content = "Appliquer", FontSize = 12.5,
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
+                Height = CardActionHeight, Margin = new Thickness(0, 10, 0, 0),
+            };
+            applyBtn.Click += (_, e) => { e.Handled = true; ApplySceneById(scene.Id); };
+            body.Children.Add(applyBtn);
+        }
+
+        card.Child = body;
+        return card;
+    }
+
+    /// <summary>Ce qu'il faut savoir avant d'appliquer la scène, s'il y a lieu : un écran absent
+    /// (avec de quoi le réassigner sans ouvrir l'éditeur), ou une bascule complète.</summary>
+    private FrameworkElement? CardNotice(Scene scene, List<DisplayPlacement> missing)
+    {
         if (missing.Count > 0)
         {
-            var fixRow = new Button { Style = (Style)FindResource("BtnGhost"), Padding = new Thickness(8, 4, 8, 4), FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0) };
-            fixRow.Content = " " + missing.Count + " écran(s) non détecté(s) — réassigner";
+            var fix = new Button
+            {
+                Style = (Style)FindResource("BtnGhost"), Padding = new Thickness(8, 3, 8, 3), FontSize = 11.5,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8),
+                Content = " " + (missing.Count == 1 ? "1 écran non détecté" : missing.Count + " écrans non détectés") + " — réassigner",
+            };
             var fixMenu = new ContextMenu();
             foreach (var placement in missing)
             {
-                var item = new MenuItem { Header = "« " + placement.DisplayRegistryEntryId + " » est en fait..." };
+                var item = new MenuItem { Header = "« " + LabelFor(placement.DisplayRegistryEntryId) + " » est en fait..." };
                 var candidates = _displayStatuses.Where(s => s.IsConnectedNow && scene.Displays.All(d => d.DisplayRegistryEntryId != s.Entry.Id)).ToList();
                 if (candidates.Count == 0)
                     item.Items.Add(new MenuItem { Header = "(aucun écran connecté disponible)", IsEnabled = false });
@@ -286,54 +347,20 @@ public partial class MainWindow : Window
                 }
                 fixMenu.Items.Add(item);
             }
-            fixRow.Click += (_, _) => { fixRow.ContextMenu = fixMenu; fixMenu.IsOpen = true; };
-            body.Children.Add(fixRow);
+            fix.Click += (_, _) => { fix.ContextMenu = fixMenu; fixMenu.IsOpen = true; };
+            return fix;
         }
-        else if (SceneEngine.IsDisconnectedFromCurrent(scene, _snapshot!))
-        {
-            body.Children.Add(new TextBlock
+
+        if (SceneEngine.IsDisconnectedFromCurrent(scene, _snapshot!))
+            return new TextBlock
             {
                 Text = "Aucun écran en commun avec l'actuel", FontSize = 11.5, Foreground = (Brush)FindResource("Warn"),
-                Margin = new Thickness(0, 8, 0, 0),
-            });
-        }
-
-        // -- puces (audio, raccourci)
-        var chips = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
-        if (!string.IsNullOrEmpty(scene.AudioNamePattern))
-            chips.Children.Add(BuildChip("", ShortAudio(scene.AudioNamePattern)));
-        chips.Children.Add(BuildChip("", string.IsNullOrEmpty(scene.Hotkey) ? "Aucun raccourci" : scene.Hotkey, string.IsNullOrEmpty(scene.Hotkey)));
-        body.Children.Add(chips);
-
-        // -- action principale : pleine largeur, etat clair
-        if (active)
-        {
-            var activeBadge = new Border
-            {
-                Background = (Brush)FindResource("Field"), CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(0, 9, 0, 9), Margin = new Thickness(0, 10, 0, 0), HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 8),
             };
-            var activeText = new TextBlock { HorizontalAlignment = HorizontalAlignment.Center, FontSize = 12.5, FontWeight = FontWeights.SemiBold };
-            activeText.Inlines.Add(new Run("●  ") { Foreground = (Brush)FindResource("Ok") });
-            activeText.Inlines.Add(new Run("Scène active"));
-            activeBadge.Child = activeText;
-            body.Children.Add(activeBadge);
-        }
-        else
-        {
-            var applyBtn = new Button
-            {
-                Style = (Style)FindResource("BtnPrimary"), Content = "Appliquer", FontSize = 12.5,
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 10, 0, 0),
-            };
-            applyBtn.Click += (_, e) => { e.Handled = true; ApplySceneById(scene.Id); };
-            body.Children.Add(applyBtn);
-        }
 
-        card.Child = body;
-        return card;
+        return null;
     }
+
     private Border BuildChip(string glyph, string text, bool dim = false)
     {
         var chip = new Border
@@ -353,9 +380,10 @@ public partial class MainWindow : Window
     {
         var card = new Border
         {
-            Width = 304, Height = 252, Margin = new Thickness(0, 0, 16, 16), CornerRadius = new CornerRadius(16),
+            MinHeight = 200, CornerRadius = new CornerRadius(16),
             Cursor = Cursors.Hand, Background = Brushes.Transparent,
         };
+        CardGrid.SetCanReorder(card, false);
         var grid = new Grid();
         grid.Children.Add(new Rectangle
         {
@@ -385,6 +413,7 @@ public partial class MainWindow : Window
     private void DrawPreview(Canvas canvas, Scene scene, double cw, double ch, bool interactive)
     {
         canvas.Children.Clear();
+        if (cw <= 0 || ch <= 0) return;
         var layout = SceneLayout.ActiveRects(scene.Displays, StatusFor);
         if (layout.Count == 0) return;
 
@@ -395,9 +424,11 @@ public partial class MainWindow : Window
         var visuals = new Dictionary<string, ScreenVisual>();
         foreach (var screen in layout)
         {
+            var placement = scene.Displays.First(d => d.DisplayRegistryEntryId == screen.Id);
             var visual = new ScreenVisual(
-                view, screen, Short(LabelFor(screen.Id)), new SolidColorBrush(color) { Opacity = 0.92 },
-                (Brush)FindResource("Text"), isPrimary: screen.Id == primaryId);
+                view, screen, LabelFor(screen.Id), SceneLayout.ModeOf(placement, StatusFor(screen.Id)),
+                color, ((SolidColorBrush)FindResource("Field")).Color, (Brush)FindResource("Text"),
+                isPrimary: screen.Id == primaryId, withToolTip: !interactive);
             visual.AddTo(canvas);
             visual.MoveTo(screen);
             visuals[screen.Id] = visual;
@@ -475,7 +506,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Le passage des pixels réels aux pixels du dessin, pour une disposition donnée :
-    /// elle est centrée dans la zone et occupe au plus 90 % de sa largeur et de sa hauteur.</summary>
+    /// elle est centrée dans la zone et occupe au plus 92 % de sa largeur et de sa hauteur.</summary>
     private readonly record struct PreviewView(double Scale, double OriginX, double OriginY)
     {
         /// <summary>Espace laissé entre deux écrans voisins, purement visuel.</summary>
@@ -487,7 +518,7 @@ public partial class MainWindow : Window
             var top = layout.Min(s => s.Y);
             var totalWidth = Math.Max(1, layout.Max(s => s.Right) - left);
             var totalHeight = Math.Max(1, layout.Max(s => s.Bottom) - top);
-            var scale = Math.Min(width / totalWidth, height / totalHeight) * 0.9;
+            var scale = Math.Min(width / totalWidth, height / totalHeight) * 0.92;
 
             return new PreviewView(
                 scale,
@@ -514,60 +545,111 @@ public partial class MainWindow : Window
         public int ToRealLength(double canvasLength) => (int)Math.Round(canvasLength / Scale);
     }
 
-    /// <summary>Les éléments dessinés pour un écran : son rectangle, son nom, et le trait qui
-    /// marque l'écran principal. Ils se déplacent ensemble.</summary>
+    /// <summary>Le dessin d'un écran : un rectangle teinté à la couleur de la scène, qui affiche
+    /// ce qu'il a la place d'afficher (son nom, sa résolution, sa fréquence), et un trait en bas
+    /// pour l'écran principal.</summary>
     private sealed class ScreenVisual
     {
         private readonly PreviewView _view;
-        private readonly TextBlock _label;
-        private readonly Rectangle? _primaryMark;
 
-        public ScreenVisual(PreviewView view, ScreenRect screen, string name, Brush fill, Brush text, bool isPrimary)
+        public ScreenVisual(PreviewView view, ScreenRect screen, string name, DisplayMode? mode,
+            Color color, Color backdrop, Brush text, bool isPrimary, bool withToolTip)
         {
             _view = view;
-            Body = new Rectangle { RadiusX = 9, RadiusY = 9, Fill = fill, Stroke = fill };
-            _label = new TextBlock
+            var (width, height) = (view.Width(screen), view.Height(screen));
+            var content = new Grid();
+
+            // Du plus détaillé au plus sobre : on garde la première version qui tient dans l'écran.
+            var roomForMark = isPrimary ? 9 : 0;
+            var readout = Readouts(name, mode, color, backdrop, text).FirstOrDefault(candidate =>
             {
-                Text = name, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Width = view.Width(screen),
-                TextAlignment = TextAlignment.Center, Foreground = text, IsHitTestVisible = false,
-            };
+                candidate.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                return candidate.DesiredSize.Width <= width - 10 && candidate.DesiredSize.Height <= height - 8 - roomForMark;
+            });
+            if (readout is not null)
+            {
+                readout.Margin = new Thickness(0, 0, 0, roomForMark);
+                content.Children.Add(readout);
+            }
+
             if (isPrimary)
-                _primaryMark = new Rectangle
+                content.Children.Add(new Rectangle
                 {
-                    Width = view.Width(screen) * 0.6, Height = 3, RadiusX = 1.5, RadiusY = 1.5,
-                    Fill = text, Opacity = 0.55, IsHitTestVisible = false,
-                };
+                    Width = Math.Max(8, width * 0.4), Height = 3, RadiusX = 1.5, RadiusY = 1.5, Fill = new SolidColorBrush(color),
+                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom,
+                    Margin = new Thickness(0, 0, 0, Math.Min(6, height / 6)),
+                });
+
+            Body = new Border
+            {
+                Background = new SolidColorBrush(Mix(backdrop, color, 0.30)),
+                BorderBrush = new SolidColorBrush(color), BorderThickness = new Thickness(1.5),
+                CornerRadius = new CornerRadius(Math.Min(9, Math.Min(width, height) / 5)),
+                Child = content,
+            };
+            if (withToolTip)
+                Body.ToolTip = string.Join(" · ", new[]
+                {
+                    name,
+                    mode is null ? null : $"{mode.Size}",
+                    mode is null ? null : $"{mode.RefreshRateHz} Hz",
+                    isPrimary ? "écran principal" : null,
+                }.Where(part => part is not null));
         }
 
-        public Rectangle Body { get; }
+        public Border Body { get; }
 
-        public void AddTo(Canvas canvas)
+        public void AddTo(Canvas canvas) => canvas.Children.Add(Body);
+
+        public void MoveTo(ScreenRect screen) => _view.Place(Body, screen);
+
+        public void BringToFront() => Panel.SetZIndex(Body, 10);
+
+        /// <summary>Les façons d'écrire ce qu'on sait de l'écran, de la plus détaillée à la plus
+        /// sobre : nom, résolution et fréquence ; puis sans le nom ; puis la résolution abrégée
+        /// (« 1440p ») ; puis la fréquence seule.</summary>
+        private static IEnumerable<FrameworkElement> Readouts(string name, DisplayMode? mode, Color color, Color backdrop, Brush text)
         {
-            canvas.Children.Add(Body);
-            canvas.Children.Add(_label);
-            if (_primaryMark is not null) canvas.Children.Add(_primaryMark);
+            TextBlock Line(string value, double size, FontWeight weight, double opacity = 1) => new()
+            {
+                Text = value, FontSize = size, FontWeight = weight, Foreground = text, Opacity = opacity,
+                HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false,
+            };
+
+            // La fréquence, dans une pastille à la couleur de la scène.
+            FrameworkElement Rate(double size) => new Border
+            {
+                Background = new SolidColorBrush(Mix(backdrop, color, 0.62)), CornerRadius = new CornerRadius(size * 0.75),
+                Padding = new Thickness(size * 0.6, 1, size * 0.6, 1.5), Margin = new Thickness(0, 3, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false,
+                Child = Line($"{mode!.RefreshRateHz} Hz", size, FontWeights.SemiBold),
+            };
+
+            StackPanel Stack(params FrameworkElement[] lines)
+            {
+                var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+                foreach (var line in lines) stack.Children.Add(line);
+                return stack;
+            }
+
+            if (mode is null)
+            {
+                yield return Stack(Line(name, 12, FontWeights.SemiBold));
+                yield break;
+            }
+
+            var resolution = $"{mode.Width} × {mode.Height}";
+            yield return Stack(Line(name, 12.5, FontWeights.SemiBold), Line(resolution, 11.5, FontWeights.Normal, 0.8), Rate(10.5));
+            yield return Stack(Line(name, 11, FontWeights.SemiBold), Line(resolution, 10, FontWeights.Normal, 0.8), Rate(9.5));
+            yield return Stack(Line(resolution, 10, FontWeights.SemiBold), Rate(9.5));
+            yield return Stack(Line($"{mode.Height}p", 10, FontWeights.SemiBold), Rate(9));
+            yield return Stack(Line($"{mode.RefreshRateHz} Hz", 9, FontWeights.SemiBold));
         }
 
-        public void MoveTo(ScreenRect screen)
-        {
-            _view.Place(Body, screen);
-            var left = _view.Left(screen);
-            var top = _view.Top(screen);
-            var height = _view.Height(screen);
-
-            Canvas.SetLeft(_label, left);
-            Canvas.SetTop(_label, top + height / 2 - 8);
-            if (_primaryMark is null) return;
-            Canvas.SetLeft(_primaryMark, left + _view.Width(screen) * 0.2);
-            Canvas.SetTop(_primaryMark, top + height - 7);
-        }
-
-        public void BringToFront()
-        {
-            Panel.SetZIndex(Body, 10);
-            Panel.SetZIndex(_label, 11);
-            if (_primaryMark is not null) Panel.SetZIndex(_primaryMark, 11);
-        }
+        private static Color Mix(Color from, Color to, double amount) => Color.FromRgb(
+            (byte)(from.R + (to.R - from.R) * amount),
+            (byte)(from.G + (to.G - from.G) * amount),
+            (byte)(from.B + (to.B - from.B) * amount));
     }
 
     // ============================================================== application d'une scène
@@ -999,9 +1081,9 @@ public partial class MainWindow : Window
         Grid.SetColumn(rateCombo, 2);
 
         var line = new Grid { Margin = new Thickness(0, 8, 0, 0) };
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(11, GridUnitType.Star) });
         line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(8) });
-        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(9, GridUnitType.Star) });
         line.Children.Add(sizeCombo);
         line.Children.Add(rateCombo);
 
@@ -1011,7 +1093,7 @@ public partial class MainWindow : Window
         var sizes = modes.Resolutions.ToList();
         if (ChosenSize() is { } storedSize && !sizes.Contains(storedSize)) sizes.Insert(0, storedSize);
 
-        sizeCombo.Items.Add(modes.AutomaticResolution is { } automaticSize ? $"Automatique ({automaticSize})" : "Automatique");
+        sizeCombo.Items.Add(modes.AutomaticResolution is { } automaticSize ? $"Auto · {automaticSize}" : "Automatique");
         foreach (var size in sizes) sizeCombo.Items.Add(size.ToString());
         sizeCombo.SelectedIndex = ChosenSize() is { } chosen ? sizes.IndexOf(chosen) + 1 : 0;
 
@@ -1025,7 +1107,7 @@ public partial class MainWindow : Window
             if (placement.RefreshRateHz is { } storedRate && !rates.Contains(storedRate)) rates.Insert(0, storedRate);
 
             rateCombo.Items.Clear();
-            rateCombo.Items.Add(size is { } s && modes.AutomaticRefreshRateAt(s) is { } automaticRate ? $"Automatique ({automaticRate} Hz)" : "Automatique");
+            rateCombo.Items.Add(size is { } s && modes.AutomaticRefreshRateAt(s) is { } automaticRate ? $"Auto · {automaticRate} Hz" : "Automatique");
             foreach (var rate in rates) rateCombo.Items.Add($"{rate} Hz");
             rateCombo.SelectedIndex = placement.RefreshRateHz is { } chosenRate ? rates.IndexOf(chosenRate) + 1 : 0;
             filling = false;
@@ -1129,12 +1211,6 @@ public partial class MainWindow : Window
     {
         var regex = "^" + System.Text.RegularExpressions.Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$";
         return System.Text.RegularExpressions.Regex.IsMatch(name, regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-    }
-
-    private static string Short(string name)
-    {
-        var first = name.Split(' ')[0];
-        return first.Length <= 4 ? first.ToUpperInvariant() : first[..4];
     }
 
     private static string ShortAudio(string pattern)
