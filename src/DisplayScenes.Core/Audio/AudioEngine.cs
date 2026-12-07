@@ -27,18 +27,27 @@ public static class AudioEngine
     }
 
     /// <summary>Bascule la sortie de lecture par défaut vers le premier appareil dont le nom
-    /// correspond au motif -like. Ne lève pas si rien ne correspond : la scène s'applique quand
-    /// même côté écrans, l'appelant décide s'il faut le signaler.</summary>
-    public static bool TrySetDefaultPlayback(string namePattern)
+    /// correspond au motif -like. Renvoie l'identifiant de la sortie qui était par défaut si elle
+    /// a changé (pour pouvoir y revenir), sinon null. Ne lève pas si rien ne correspond : la scène
+    /// s'applique quand même côté écrans.</summary>
+    public static string? SwitchDefaultPlayback(string namePattern)
     {
-        if (string.IsNullOrWhiteSpace(namePattern))
-            return true; // pas de préférence audio pour cette scène : on ne touche à rien.
-
         using var controller = new CoreAudioController();
+        var previous = controller.DefaultPlaybackDevice;
         var device = controller.GetPlaybackDevices(DeviceState.Active)
             .FirstOrDefault(d => !string.IsNullOrEmpty(d.FullName) && LikePattern(d.FullName, namePattern));
 
-        return device is not null && device.SetAsDefault();
+        if (device is null || device.Id == previous?.Id) return null;
+        return device.SetAsDefault() ? previous?.Id.ToString() : null;
+    }
+
+    /// <summary>Remet par défaut la sortie désignée par <see cref="SwitchDefaultPlayback"/>.</summary>
+    public static void SetDefaultPlayback(string deviceId)
+    {
+        using var controller = new CoreAudioController();
+        controller.GetPlaybackDevices(DeviceState.Active)
+            .FirstOrDefault(d => d.Id.ToString() == deviceId)
+            ?.SetAsDefault();
     }
 
     private static bool LikePattern(string name, string pattern)

@@ -37,7 +37,7 @@ public partial class MainWindow : Window
     private SceneEngine.DisplaySnapshot? _snapshot;
     private AppSettings _settings = new();
     private string? _activeId;
-    private string? _previousSceneId;
+    private SceneEngine.PreviousState? _undo;
     private string _page = "scenes";
 
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromMilliseconds(2800) };
@@ -161,7 +161,7 @@ public partial class MainWindow : Window
     private void RefreshAll()
     {
         _snapshot = SceneEngine.Snapshot();
-        _displayStatuses = DisplayRegistryQuery.GetStatuses(_snapshot.Scan);
+        _displayStatuses = _snapshot.Statuses.ToList();
         _activeId = SceneEngine.DetectActive(_scenes, _snapshot)?.Id;
         UpdateHeader();
         RenderCards();
@@ -579,13 +579,11 @@ public partial class MainWindow : Window
         if (id == _activeId) { ShowToast($"« {scene.Name} » est déjà active"); return; }
 
         HideConfirm();
-        var previousId = _activeId;
-        var risky = _settings.ConfirmRiskyScenes && SceneEngine.RequiresWatchdog(scene);
 
-        List<string> notices;
+        SceneEngine.AppliedScene applied;
         try
         {
-            notices = SceneEngine.Apply(scene);
+            applied = SceneEngine.Apply(scene);
         }
         catch (DisplaySceneException ex)
         {
@@ -598,20 +596,18 @@ public partial class MainWindow : Window
             return;
         }
 
-        _activeId = id;
-        _previousSceneId = previousId;
+        _undo = applied.Before;
         RefreshAll();
 
-        if (risky && previousId is not null)
+        if (_settings.ConfirmRiskyScenes && applied.NeedsConfirmation)
             ShowConfirm();
         else
-            ShowToast(notices.Count > 0 ? $"Scène « {scene.Name} » appliquée — {string.Join(" ", notices)}" : $"Scène « {scene.Name} » appliquée");
+            ShowToast(applied.Notices.Count > 0 ? $"Scène « {scene.Name} » appliquée — {string.Join(" ", applied.Notices)}" : $"Scène « {scene.Name} » appliquée");
     }
 
     private void SetConfirmText()
     {
-        var previousScene = _scenes.FirstOrDefault(s => s.Id == _previousSceneId);
-        ConfirmText.Text = $"Retour automatique à « {(previousScene?.Name ?? "la configuration précédente")} » dans {_remaining} s";
+        ConfirmText.Text = $"Retour automatique à la configuration précédente dans {_remaining} s";
     }
 
     private void ShowConfirm()
@@ -632,11 +628,19 @@ public partial class MainWindow : Window
     private void UndoScene()
     {
         HideConfirm();
-        var previousScene = _scenes.FirstOrDefault(s => s.Id == _previousSceneId);
-        if (previousScene is not null)
+        var before = _undo;
+        _undo = null;
+        if (before is null) return;
+
+        try
         {
-            try { SceneEngine.Apply(previousScene); } catch (Exception) { /* on tente quand même de resynchroniser l'affichage */ }
-            _activeId = previousScene.Id;
+            SceneEngine.Restore(before);
+        }
+        catch (Exception ex)
+        {
+            RefreshAll();
+            ShowToast($"Retour impossible : {ex.Message}");
+            return;
         }
         RefreshAll();
         ShowToast("Configuration précédente restaurée");
@@ -1239,10 +1243,12 @@ public partial class MainWindow : Window
     {
         if (_ed is null) return;
         _snapshot = SceneEngine.Snapshot();
-        _displayStatuses = DisplayRegistryQuery.GetStatuses(_snapshot.Scan);
+        _displayStatuses = _snapshot.Statuses.ToList();
         _ed.Displays = _displayStatuses.Select(s =>
         {
             var previous = _ed.Displays.FirstOrDefault(d => d.DisplayRegistryEntryId == s.Entry.Id);
+            // Le mode réel n'est noté que s'il n'est pas celui qu'« automatique » donnerait.
+            var explicitMode = s.CurrentMode is { } current && current != s.Modes.Resolve(null, null, null) ? current : null;
             return new DisplayPlacement
             {
                 DisplayRegistryEntryId = s.Entry.Id,
@@ -1250,6 +1256,9 @@ public partial class MainWindow : Window
                 Primary = s.IsPrimaryNow,
                 PositionX = s.IsActiveNow ? s.CurrentPositionX : previous?.PositionX ?? 0,
                 PositionY = s.IsActiveNow ? s.CurrentPositionY : previous?.PositionY ?? 0,
+                ResolutionWidth = explicitMode?.Width,
+                ResolutionHeight = explicitMode?.Height,
+                RefreshRateHz = explicitMode?.RefreshRateHz,
             };
         }).ToList();
         CaptureCurrentAudio();

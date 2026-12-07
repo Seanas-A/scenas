@@ -29,7 +29,7 @@ internal sealed class TrayContext : ApplicationContext
 
     private List<Scene> _scenes = new();
     private readonly Dictionary<int, Scene> _hotkeyMap = new();
-    private Scene? _pendingRevertTo;
+    private SceneEngine.PreviousState? _pendingRevertTo;
 
     public TrayContext()
     {
@@ -110,43 +110,36 @@ internal sealed class TrayContext : ApplicationContext
         menu.Show(Cursor.Position);
     }
 
-    /// <summary>Applique la scène, et si elle est risquée (aucun écran actuel ne reste allumé),
-    /// programme un retour automatique à la scène précédente sauf confirmation via la bulle.</summary>
+    /// <summary>Applique la scène, et si la bascule peut laisser sans image, programme un retour
+    /// automatique à l'état d'avant, sauf confirmation via la bulle.</summary>
     private void ApplySceneSafely(Scene scene)
     {
         try
         {
             var settings = SettingsStore.Load();
-            var previous = SceneEngine.DetectActive(_scenes);
-            var risky = settings.ConfirmRiskyScenes && SceneEngine.RequiresWatchdog(scene);
-
-            var notices = SceneEngine.Apply(scene);
+            // Une bascule lancée pendant qu'une autre attend sa confirmation vaut confirmation.
             CancelPendingRevert();
+            var applied = SceneEngine.Apply(scene);
 
-            if (risky && previous is not null && previous.Id != scene.Id)
+            if (settings.ConfirmRiskyScenes && applied.NeedsConfirmation)
             {
-                _pendingRevertTo = previous;
+                _pendingRevertTo = applied.Before;
                 _icon.BalloonTipTitle = "Garder cette configuration ?";
                 _icon.BalloonTipText =
-                    $"« {scene.Name} » ne partage aucun écran avec avant. Retour automatique à " +
-                    $"« {previous.Name} » dans {settings.ConfirmDelaySeconds} s, sauf clic ici pour garder.";
+                    $"« {scene.Name} » appliquée. Retour automatique à la configuration précédente " +
+                    $"dans {settings.ConfirmDelaySeconds} s, sauf clic ici pour garder.";
                 _icon.ShowBalloonTip(settings.ConfirmDelaySeconds * 1000);
 
                 _revertTimer = new System.Windows.Forms.Timer { Interval = settings.ConfirmDelaySeconds * 1000 };
-                _revertTimer.Tick += (_, _) =>
-                {
-                    var toRevert = _pendingRevertTo;
-                    CancelPendingRevert();
-                    if (toRevert is not null) SceneEngine.Apply(toRevert);
-                };
+                _revertTimer.Tick += (_, _) => RevertPending();
                 _revertTimer.Start();
             }
-            else if (notices.Count > 0)
+            else if (applied.Notices.Count > 0)
             {
                 // Écran manquant ignoré, principal choisi automatiquement... : jamais silencieux,
                 // même quand l'application réussit sans déclencher le filet de sécurité.
                 _icon.BalloonTipTitle = $"« {scene.Name} » appliquée";
-                _icon.BalloonTipText = string.Join(" ", notices);
+                _icon.BalloonTipText = string.Join(" ", applied.Notices);
                 _icon.ShowBalloonTip(4000);
             }
         }
@@ -162,6 +155,24 @@ internal sealed class TrayContext : ApplicationContext
             // process résident planter pour une scène ratée, c'est justement lui qui doit
             // rester en vie pour qu'on puisse réessayer ou revenir en arrière.
             _icon.BalloonTipTitle = "Erreur inattendue";
+            _icon.BalloonTipText = ex.Message;
+            _icon.ShowBalloonTip(4000);
+        }
+    }
+
+    private void RevertPending()
+    {
+        var before = _pendingRevertTo;
+        CancelPendingRevert();
+        if (before is null) return;
+
+        try
+        {
+            SceneEngine.Restore(before);
+        }
+        catch (Exception ex)
+        {
+            _icon.BalloonTipTitle = "Retour impossible";
             _icon.BalloonTipText = ex.Message;
             _icon.ShowBalloonTip(4000);
         }

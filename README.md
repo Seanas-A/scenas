@@ -15,8 +15,8 @@ registre persistant ; les scènes référencent ce registre, pas des noms de mat
 
 ```
 src/
-  DisplayScenes.Core/          Moteur : registre d'écrans (DisplayRegistry), résolution d'une
-                                scène déclarative en topologie Windows (SceneResolver), audio,
+  DisplayScenes.Core/          Moteur : registre d'écrans (DisplayRegistry), plan d'une scène
+                                (ScenePlanner) et son envoi à Windows (WindowsTopologyWriter), audio,
                                 stockage JSON, migration v1→v2, raccourcis, démarrage auto.
   DisplayScenes.Tray/          Process résident (WinForms) : icône, menu, raccourcis globaux,
                                 filet de sécurité pour les scènes risquées. ~38 Mo de RAM.
@@ -65,6 +65,7 @@ n'a pas sous la main, l'outil de diagnostic enregistre ce que Windows renvoie r�
 dotnet run --project src\DisplayScenes.EngineTest -c Release -- capture ma-machine.json
 dotnet run --project src\DisplayScenes.EngineTest -c Release -- perf
 dotnet run --project src\DisplayScenes.EngineTest -c Release -- probe
+dotnet run --project src\DisplayScenes.EngineTest -c Release -- scenes
 ```
 
 - `capture` écrit un fichier JSON : sorties vidéo connues, écrans allumés (position, taille,
@@ -77,6 +78,9 @@ dotnet run --project src\DisplayScenes.EngineTest -c Release -- probe
 - `perf` affiche la durée des appels Windows utilisés par l'application.
 - `probe` demande à Windows, en validation seule (drapeau `SDC_VALIDATE`, rien n'est appliqué),
   s'il accepterait des dispositions fabriquées.
+- `scenes` affiche, pour chaque scène enregistrée, ce que le moteur demanderait à Windows, si
+  c'est déjà en place, si le filet de sécurité s'armerait, et si Windows l'accepterait (validation
+  seule, rien n'est appliqué).
 
 Ce que `probe` a montré (Windows 11, build 26300) : la validation de Windows **accepte** un trou,
 un recouvrement et un contact par le coin, et ne **refuse** que l'écran principal ailleurs qu'en
@@ -123,23 +127,28 @@ Puis copier le contenu de chaque `bin\Release\net8.0-windows\win-x64\publish\` v
 
 - Les écrans sont résolus par **identité EDID** via le registre (`DisplayRegistry`), jamais par
   index `\\.\DISPLAYn` ni par nom codé en dur.
-- Un écran déjà actif n'est **jamais repositionné** ni reconstruit — sa résolution, sa fréquence et
-  sa position réelles sont préservées telles quelles. Un écran qui s'allume prend la position/
-  résolution/fréquence déclarées dans la scène (éditées par glisser-déposer), ou ses valeurs EDID
-  préférées si rien n'est précisé.
-- `SceneResolver.Validate` vérifie qu'une scène est réalisable (`SDC_VALIDATE` sous-jacent) sans la
-  toucher : utilisé pour éditer une scène sans y être physiquement.
+- **Une scène impose** la place, la résolution et la fréquence de chaque écran, qu'il soit déjà
+  allumé ou non (`ScenePlanner`, sans aucun appel Windows, donc testé sans matériel). Les places
+  passent toujours par le solveur de disposition : ce qui part vers Windows est une disposition
+  valide, écran principal en (0, 0), même si un écran de la scène manque.
+- Un écran déjà allumé dans le mode voulu garde ses réglages tels quels ; seule sa place change.
+- Une scène est « active » quand l'état réel est exactement celui qu'elle demanderait.
+- Limite connue : l'orientation (écran en portrait) n'est pas décrite par une scène et n'a été
+  essayée sur aucun écran réel.
 - Un écran déclaré mais non détecté est **ignoré, pas une erreur** : la scène s'applique quand même
   pour le reste, annoncé (jamais silencieux). Aucun principal valide déclaré → le moteur en choisit
   un automatiquement, annoncé aussi.
 - Chaque application de scène utilise `saveToDatabase: true` : la configuration est écrite dans la
   base persistante de Windows (par jeu d'écrans exact, identifié par un hash EDID), donc elle
   survit à un redémarrage sans action de l'app.
-- Le signal « préféré » rapporté par l'EDID n'est pas toujours le bon (la TV annonce 30 Hz par
-  défaut alors qu'elle gère le 60 Hz) : en dessous de 50 Hz, le moteur demande 60 Hz explicitement
-  (`DisplayEngine.BestSignalMode`).
-- Le filet de sécurité (watchdog) est armé par défaut pour tout écran du registre ; désactivable
-  par écran (page Écrans) ou par scène (réglages avancés de l'éditeur, dernière option).
+- Le mode « préféré » annoncé par un écran n'est pas toujours le meilleur (un téléviseur peut
+  annoncer 30 Hz alors qu'il affiche du 60 Hz) : « automatique » veut dire la résolution préférée
+  à la fréquence la plus haute connue pour elle (`ModeCatalog`).
+- Filet de sécurité, en un seul exemplaire (`SceneEngine`) : avant une bascule, l'état réel des
+  écrans et de l'audio est gardé ; si la bascule peut laisser sans image (aucun écran ne reste
+  allumé tel quel, ou elle allume, éteint ou change de mode un écran marqué « à risque ») et
+  qu'elle n'est pas confirmée, on revient à cet état. Désactivable par écran (page Écrans) ou par
+  scène (réglages avancés de l'éditeur, dernière option).
 - Panneau NVIDIA « Configurer plusieurs affichages » : compatible, même base Windows. NVIDIA
   Surround/Mosaic : à éviter, crée une topologie concurrente.
 

@@ -11,8 +11,12 @@
 //   probe               demande à Windows, en validation seule (rien n'est appliqué), s'il
 //                       accepterait des dispositions fabriquées : trou, recouvrement, contact par
 //                       le coin, bord commun court. Sert à vérifier nos règles de disposition.
+//   scenes              pour chaque scène enregistrée : ce que le moteur demanderait à Windows, si
+//                       c'est déjà en place, et si Windows l'accepterait (validation seule).
 
+using DisplayScenes.Core;
 using DisplayScenes.Core.Display;
+using DisplayScenes.Core.Storage;
 using DisplayScenes.Core.Platform;
 using DisplayScenes.EngineTest;
 using WindowsDisplayAPI.DisplayConfig;
@@ -47,8 +51,31 @@ switch (args.FirstOrDefault())
             Console.WriteLine($"{(verdict.AcceptedAsIs ? "acceptée" : "refusée "),-9} | avec ajustements permis : {(verdict.AcceptedWithChanges ? "acceptée" : "refusée "),-9} | {verdict.Layout}");
         return 0;
 
+    case "scenes":
+        var snapshot = SceneEngine.Snapshot();
+        foreach (var scene in SceneStore.Load())
+        {
+            Console.WriteLine($"--- {scene.Name} ---");
+            try
+            {
+                var plan = ScenePlanner.Plan(scene, snapshot.Statuses);
+                foreach (var screen in plan.Screens)
+                    Console.WriteLine($"  {screen.Mode.Size} à {screen.Mode.RefreshRateHz} Hz en ({screen.X}, {screen.Y})" +
+                                      (screen.IsPrimary ? ", principal" : ""));
+                foreach (var notice in plan.Notices) Console.WriteLine($"  annonce : {notice}");
+                Console.WriteLine($"  déjà en place : {(plan.IsInPlace(snapshot.Statuses) ? "oui" : "non")} | " +
+                                  $"filet de sécurité : {(plan.IsRisky(snapshot.Statuses) ? "armé" : "non armé")} | " +
+                                  $"Windows : {(SceneEngine.Validate(scene, snapshot) ? "accepte" : "REFUSE")}");
+            }
+            catch (DisplaySceneException ex)
+            {
+                Console.WriteLine($"  refusée par le moteur : {ex.Message}");
+            }
+        }
+        return 0;
+
     default:
-        Console.Error.WriteLine($"Commande inconnue : {args[0]}. Commandes : capture [fichier] [--noms-reels], perf, probe.");
+        Console.Error.WriteLine($"Commande inconnue : {args[0]}. Commandes : capture [fichier] [--noms-reels], perf, probe, scenes.");
         return 1;
 }
 

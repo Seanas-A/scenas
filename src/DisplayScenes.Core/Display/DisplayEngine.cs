@@ -2,17 +2,12 @@ using WindowsDisplayAPI.DisplayConfig;
 
 namespace DisplayScenes.Core.Display;
 
-/// <summary>
-/// Primitives bas niveau sur la topologie d'écrans via l'API CCD de Windows (WindowsDisplayAPI, un
-/// wrapper de QueryDisplayConfig/SetDisplayConfig). La résolution d'une scène déclarative en
-/// topologie concrète (quel écran du registre correspond à quelle cible vivante, primaire par
-/// défaut, écran manquant...) est dans SceneResolver, pas ici : cette classe ne fait qu'énumérer
-/// et appliquer.
-/// </summary>
+/// <summary>Liste, pour le diagnostic, les écrans connus de Windows. Ne sert pas à appliquer une
+/// scène : voir ScenePlanner (le plan) et WindowsTopologyWriter (son envoi à Windows).</summary>
 public static class DisplayEngine
 {
     /// <summary>Liste le catalogue des écrans connus de Windows (allumés ou non), dédupliqués par cible.
-    /// Diagnostic uniquement : ne sert pas à résoudre une scène (cf. SceneResolver + DisplayRegistry).</summary>
+    /// </summary>
     public static IReadOnlyList<ConnectedDisplay> ListKnownDisplays()
     {
         var activePaths = PathInfo.GetActivePaths()
