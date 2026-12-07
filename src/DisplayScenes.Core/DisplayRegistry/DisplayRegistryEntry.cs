@@ -15,6 +15,11 @@ public sealed class DisplayRegistryEntry
     /// distingue pas deux écrans du même modèle sans numéro de série).</summary>
     public string Id { get; set; } = "";
 
+    /// <summary>Le modèle de l'écran : la clé sans son suffixe d'unité. Deux écrans identiques
+    /// ont le même.</summary>
+    [JsonIgnore]
+    public string ModelKey => Id.Split('#')[0];
+
     public string EdidFriendlyName { get; set; } = "";
 
     /// <summary>Nom choisi par l'utilisateur, prioritaire sur EdidFriendlyName. Vide = pas de label.</summary>

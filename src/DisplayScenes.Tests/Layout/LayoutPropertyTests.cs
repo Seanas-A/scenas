@@ -44,6 +44,36 @@ public class LayoutPropertyTests(ITestOutputHelper output)
         }, iter: 20_000);
     }
 
+    /// <summary>Une disposition valide, et d'autres écrans posés n'importe où (y compris dessus).</summary>
+    private static readonly Gen<(ScreenRect[] Layout, ScreenRect[] Extras)> GenLayoutWithExtras =
+        Gen.Select(GenLayout, GenLayout).Select((layout, extras) => (
+            LayoutSolver.Settle(layout, layout[0].Id).ToArray(),
+            extras.Select(e => e with { Id = "x" + e.Id }).ToArray()));
+
+    [Fact]
+    public void Des_ecrans_ajoutes_autour_d_une_disposition_la_laissent_valide_sans_la_deplacer()
+    {
+        GenLayoutWithExtras.Sample(sample =>
+        {
+            var (layout, extras) = sample;
+            var placed = LayoutSolver.Attach(layout, extras, layout[0].Id);
+
+            if (placed.Count != extras.Length) return false;
+            for (var i = 0; i < extras.Length; i++)
+                if (placed[i].Id != extras[i].Id || placed[i].Width != extras[i].Width || placed[i].Height != extras[i].Height) return false;
+            return LayoutRules.IsValid(layout.Concat(placed).ToArray());
+        }, iter: 20_000);
+    }
+
+    [Fact]
+    public void Un_ecran_ajoute_deja_bien_colle_reste_a_sa_place()
+    {
+        var layout = new[] { new ScreenRect("a", 0, 0, 1920, 1080) };
+        var beside = new ScreenRect("b", 1920, 0, 1920, 1080);
+
+        Assert.Equal(new[] { beside }, LayoutSolver.Attach(layout, new[] { beside }, "a"));
+    }
+
     [Fact]
     public void L_ancre_ne_bouge_pas_et_chaque_ecran_garde_son_identite_et_sa_taille()
     {

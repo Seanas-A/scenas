@@ -59,6 +59,23 @@ public static class LayoutSolver
         return settled.Select(s => s.Translate(shift)).ToArray();
     }
 
+    /// <summary>Place des écrans en plus autour d'une disposition qui, elle, ne bouge pas : chacun
+    /// est collé au reste, au plus près de la position qu'il avait, sans rien recouvrir. Sert à
+    /// montrer les écrans éteints d'une scène à côté de ses écrans allumés.</summary>
+    public static IReadOnlyList<ScreenRect> Attach(IReadOnlyList<ScreenRect> layout, IReadOnlyList<ScreenRect> extras, string anchorId)
+    {
+        var anchor = layout.First(s => s.Id == anchorId);
+        var metric = new Metric(anchor.Width, anchor.Height);
+        var block = layout.ToList();
+
+        // Ordre de travail fixe, pour que le résultat ne dépende pas de l'ordre reçu.
+        foreach (var extra in extras.OrderBy(s => s.Id, StringComparer.Ordinal))
+            block.Add(extra.Translate(ContactGeometry.NearestContactTranslation(new[] { extra }, block, metric)));
+
+        var placed = block.Skip(layout.Count).ToDictionary(s => s.Id);
+        return extras.Select(s => placed[s.Id]).ToArray();
+    }
+
     /// <summary>Déplace toute la disposition pour mettre l'écran <paramref name="originId"/> en
     /// (0, 0) : c'est la convention de Windows pour l'écran principal. La forme ne change pas.</summary>
     public static IReadOnlyList<ScreenRect> Normalize(IReadOnlyList<ScreenRect> screens, string originId)

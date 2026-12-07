@@ -132,6 +132,12 @@
                   <RadioButton x:Name="ThemeLight" Style="{DynamicResource Pill}" GroupName="theme" Content="Clair"/>
                 </StackPanel>
               </Grid>
+              <Border Height="1" Background="{DynamicResource Border}"/>
+              <Grid Margin="20,14">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <StackPanel><TextBlock Text="Montrer les écrans éteints" FontWeight="SemiBold"/><TextBlock Text="Sur les cartes des scènes, dessine en grisé les écrans que la scène éteint." Foreground="{DynamicResource TextDim}" FontSize="12" Margin="0,2,20,0" TextWrapping="Wrap"/></StackPanel>
+                <CheckBox x:Name="SetOffScreens" Grid.Column="1" Style="{DynamicResource Switch}"/>
+              </Grid>
             </StackPanel>
           </Border>
 

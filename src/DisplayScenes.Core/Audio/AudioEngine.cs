@@ -27,34 +27,27 @@ public sealed class AudioEngine
     public AudioEngine(IAudioOutputs outputs, Action<TimeSpan>? pause = null) =>
         (_outputs, _pause) = (outputs, pause ?? Thread.Sleep);
 
-    public IReadOnlyList<string> ListPlaybackDeviceNames() =>
-        _outputs.ListActive().Select(o => o.Name).Where(n => n.Length > 0).ToList();
-
-    public string? GetCurrentDefaultPlaybackName()
-    {
-        var id = _outputs.DefaultId();
-        return _outputs.ListActive().FirstOrDefault(o => o.Id == id)?.Name;
-    }
+    /// <summary>Les sorties actives qui portent un nom, et celle qui est par défaut.</summary>
+    public AudioState Read() =>
+        new(_outputs.ListActive().Where(o => o.Name.Length > 0).ToList(), _outputs.DefaultId());
 
     /// <summary>Met par défaut la première sortie active dont le nom correspond au motif
     /// (« * » et « ? » admis, casse ignorée). Si aucune ne correspond, réessaie pendant
     /// <paramref name="patience"/> avant de renoncer.</summary>
     public AudioSwitch SwitchDefaultPlayback(string namePattern, TimeSpan patience)
     {
-        var output = Find(namePattern);
-        for (var waited = TimeSpan.Zero; output is null && waited < patience; waited += PollInterval)
+        var state = Read();
+        for (var waited = TimeSpan.Zero; state.Find(namePattern) is null && waited < patience; waited += PollInterval)
         {
             _pause(PollInterval);
-            output = Find(namePattern);
+            state = Read();
         }
 
-        if (output is null) return new AudioSwitch(Found: false, PreviousId: null);
-
-        var previous = _outputs.DefaultId();
-        if (output.Id == previous) return new AudioSwitch(Found: true, PreviousId: null);
+        if (state.Find(namePattern) is not { } output) return new AudioSwitch(Found: false, PreviousId: null);
+        if (output.Id == state.DefaultId) return new AudioSwitch(Found: true, PreviousId: null);
 
         _outputs.SetDefault(output.Id);
-        return new AudioSwitch(Found: true, previous);
+        return new AudioSwitch(Found: true, state.DefaultId);
     }
 
     /// <summary>Remet par défaut la sortie que <see cref="SwitchDefaultPlayback"/> a remplacée,
@@ -64,9 +57,6 @@ public sealed class AudioEngine
         if (_outputs.ListActive().Any(o => o.Id == deviceId))
             _outputs.SetDefault(deviceId);
     }
-
-    private AudioOutput? Find(string namePattern) =>
-        _outputs.ListActive().FirstOrDefault(o => Matches(o.Name, namePattern));
 
     public static bool Matches(string name, string pattern)
     {

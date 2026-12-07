@@ -83,7 +83,8 @@ switch (args.FirstOrDefault())
         var active = outputs.ListActive();
         var defaultId = outputs.DefaultId();
         foreach (var output in active)
-            Console.WriteLine($"{(output.Id == defaultId ? "par défaut" : ""),-11} {output.Name}");
+            Console.WriteLine($"{(output.Id == defaultId ? "par défaut" : ""),-11} {output.Name}" +
+                              (output.ScreenModelKey is { } key ? $"  (écran {key})" : ""));
         foreach (var scene in SceneStore.Load().Where(s => !string.IsNullOrWhiteSpace(s.AudioNamePattern)))
             Console.WriteLine($"scène « {scene.Name} » : " +
                               (active.FirstOrDefault(o => AudioEngine.Matches(o.Name, scene.AudioNamePattern!))?.Name ?? "AUCUNE SORTIE NE CORRESPOND"));

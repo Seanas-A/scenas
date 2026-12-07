@@ -30,6 +30,27 @@ public static class SceneLayout
             return new ScreenRect(p.DisplayRegistryEntryId, p.PositionX, p.PositionY, width, height);
         }).ToArray();
 
+    /// <summary>Les écrans que la scène éteint et qui sont branchés, placés autour de sa
+    /// disposition pour pouvoir les dessiner à côté : près de leur place enregistrée, collés au
+    /// reste. Ce n'est qu'un dessin : un écran éteint n'a pas de place dans le bureau Windows.</summary>
+    public static IReadOnlyList<ScreenRect> OffRects(
+        IReadOnlyList<DisplayPlacement> placements, Func<string, DisplayStatus?> statusFor)
+    {
+        var layout = ActiveRects(placements, statusFor);
+        if (layout.Count == 0) return Array.Empty<ScreenRect>();
+
+        var off = placements
+            .Where(p => !p.On && statusFor(p.DisplayRegistryEntryId)?.IsConnectedNow == true)
+            .Select(p =>
+            {
+                var (width, height) = SizeOf(p, statusFor(p.DisplayRegistryEntryId));
+                return new ScreenRect(p.DisplayRegistryEntryId, p.PositionX, p.PositionY, width, height);
+            }).ToArray();
+
+        var primary = placements.FirstOrDefault(p => p.On && p.Primary) ?? placements.First(p => p.On);
+        return LayoutSolver.Attach(layout, off, primary.DisplayRegistryEntryId);
+    }
+
     /// <summary>Écrit dans la scène les positions d'une disposition, ramenée à l'écran principal
     /// en (0, 0) comme Windows l'exige.</summary>
     public static void Write(IReadOnlyList<DisplayPlacement> placements, IReadOnlyList<ScreenRect> layout)

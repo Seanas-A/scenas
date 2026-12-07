@@ -60,10 +60,12 @@ public static class Diagnostics
     {
         try
         {
-            var names = Timed(timings, "audio : liste des sorties", AudioEngine.Windows.ListPlaybackDeviceNames);
-            var current = Timed(timings, "audio : sortie par défaut", AudioEngine.Windows.GetCurrentDefaultPlaybackName);
+            var outputs = new WindowsAudioOutputs();
+            var active = Timed(timings, "audio : liste des sorties", outputs.ListActive).Where(o => o.Name.Length > 0).ToList();
+            var defaultId = Timed(timings, "audio : sortie par défaut", outputs.DefaultId);
 
-            var defaultIndex = current is null ? -1 : names.ToList().IndexOf(current);
+            var names = active.Select(o => o.Name).ToList();
+            var defaultIndex = active.FindIndex(o => o.Id == defaultId);
             var shown = keepNames ? names : names.Select((_, index) => $"Sortie audio {index + 1}").ToList();
             return new AudioSnapshot(shown, defaultIndex >= 0 ? defaultIndex : null, ReadError: null);
         }

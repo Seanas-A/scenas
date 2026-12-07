@@ -34,7 +34,7 @@ public partial class MainWindow : Window
     private List<DisplayStatus> _displayStatuses = new();
     // Un seul scan matériel par rendu/ouverture, réutilisé pour toute la boucle de cartes et tout
     // l'éditeur (y compris chaque MouseMove d'un glisser) au lieu d'en refaire un par carte/écran.
-    private SceneEngine.DisplaySnapshot? _snapshot;
+    private SceneEngine.SystemSnapshot? _snapshot;
     private AppSettings _settings = new();
     private string? _activeId;
     private SceneEngine.PreviousState? _undo;
@@ -46,12 +46,6 @@ public partial class MainWindow : Window
 
     private EditorState? _ed;
     private bool _edSync;
-
-    /// <summary>Dernière liste connue des sorties audio. La demander à Windows prend plusieurs
-    /// secondes (mesuré : environ 3,5 s) : elle n'est donc jamais lue depuis le fil de l'interface,
-    /// toujours en arrière-plan (<see cref="RefreshAudioNames"/>).</summary>
-    private IReadOnlyList<string> _audioNames = Array.Empty<string>();
-    private bool _audioNamesLoading;
 
     public MainWindow(bool openOnSettings = false)
     {
@@ -69,7 +63,6 @@ public partial class MainWindow : Window
         Cards.Reordered += OnCardsReordered;
         LoadState();
         RefreshAll();
-        RefreshAudioNames(); // prête avant la première ouverture de l'éditeur, sans rien bloquer
         ShowPage(openOnSettings ? "settings" : "scenes");
 
         if (SceneStore.LastMigrationNotices.Count > 0)
@@ -88,6 +81,7 @@ public partial class MainWindow : Window
         SetTray.IsChecked = _settings.MinimizeToTray;
         SetConfirm.IsChecked = _settings.ConfirmRiskyScenes;
         SetHotkeys.IsChecked = _settings.HotkeysEnabled;
+        SetOffScreens.IsChecked = _settings.ShowOffScreens;
 
         (_settings.Theme switch { "light" => ThemeLight, "dark" => ThemeDark, _ => ThemeSys }).IsChecked = true;
         (_settings.ConfirmDelaySeconds switch { 10 => Delay10, 30 => Delay30, _ => Delay15 }).IsChecked = true;
@@ -230,7 +224,7 @@ public partial class MainWindow : Window
         DockPanel.SetDock(iconBadge, Dock.Left);
         header.Children.Add(iconBadge);
 
-        var menuBtn = new Button { Style = (Style)FindResource("BtnIcon"), Content = "", VerticalAlignment = VerticalAlignment.Center, ToolTip = "Actions" };
+        var menuBtn = new Button { Style = (Style)FindResource("BtnFramed"), Width = 32, Height = 32, Padding = new Thickness(0), FontFamily = (FontFamily)FindResource("IconFont"), FontSize = 15, Content = "", VerticalAlignment = VerticalAlignment.Center, ToolTip = "Actions" };
         var cardMenu = new ContextMenu();
         var editItem = new MenuItem { Header = "Modifier" };
         editItem.Click += (_, _) => OpenEditor(scene.Id);
@@ -282,14 +276,9 @@ public partial class MainWindow : Window
             DockPanel.SetDock(hotkeyChip, Dock.Right);
             info.Children.Add(hotkeyChip);
         }
-        if (!string.IsNullOrEmpty(scene.AudioNamePattern))
-        {
-            var audioChip = BuildChip("", ShortAudio(scene.AudioNamePattern));
-            audioChip.Margin = new Thickness(0);
-            audioChip.ToolTip = "Sortie audio : " + scene.AudioNamePattern.Trim('*');
-            DockPanel.SetDock(audioChip, Dock.Left);
-            info.Children.Add(audioChip);
-        }
+        var audioButton = BuildAudioButton(scene);
+        DockPanel.SetDock(audioButton, Dock.Left);
+        info.Children.Add(audioButton);
         body.Children.Add(info);
 
         // -- action principale : pleine largeur, état clair
@@ -361,6 +350,78 @@ public partial class MainWindow : Window
         return null;
     }
 
+    /// <summary>La sortie audio de la scène, sur sa carte : un bouton qui ouvre la liste des
+    /// sorties, pour la changer sans passer par l'éditeur.</summary>
+    private Button BuildAudioButton(Scene scene)
+    {
+        var none = string.IsNullOrEmpty(scene.AudioNamePattern);
+        var dim = (Brush)FindResource("TextDim");
+        var icons = (FontFamily)FindResource("IconFont");
+
+        var content = new StackPanel { Orientation = Orientation.Horizontal };
+        content.Children.Add(new TextBlock { Text = "\uE767", FontFamily = icons, FontSize = 11, Foreground = dim, Margin = new Thickness(0, 1, 5, 0), VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(new TextBlock { Text = none ? "Son inchangé" : ShortAudio(scene.AudioNamePattern), FontSize = 11.5, Foreground = none ? dim : (Brush)FindResource("Text") });
+        content.Children.Add(new TextBlock { Text = "\uE70D", FontFamily = icons, FontSize = 8, Foreground = dim, Margin = new Thickness(6, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+
+        var button = new Button
+        {
+            Style = (Style)FindResource("BtnFramed"), Padding = new Thickness(7, 3, 8, 3), Content = content,
+            VerticalAlignment = VerticalAlignment.Center,
+            ToolTip = none ? "Choisir la sortie audio de cette scène" : "Sortie audio : " + scene.AudioNamePattern.Trim('*') + " — cliquer pour changer",
+        };
+        button.Click += (_, e) =>
+        {
+            e.Handled = true;
+            RefreshAudio();
+            var menu = BuildAudioMenu(scene);
+            menu.PlacementTarget = button;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            button.ContextMenu = menu;
+            menu.IsOpen = true;
+        };
+        return button;
+    }
+
+    private ContextMenu BuildAudioMenu(Scene scene)
+    {
+        var menu = new ContextMenu();
+        var none = string.IsNullOrEmpty(scene.AudioNamePattern);
+        var offered = _snapshot!.Audio.OfferedTo(scene.Displays, _displayStatuses);
+        var current = none ? null : offered.FirstOrDefault(output => AudioEngine.Matches(output.Name, scene.AudioNamePattern));
+
+        // Le nom est donné comme texte : écrit directement, un « _ » y serait pris pour un raccourci.
+        void Add(string label, string pattern, bool isCurrent)
+        {
+            var item = new MenuItem { Header = new TextBlock { Text = label }, IsChecked = isCurrent };
+            item.Click += (_, _) => SetSceneAudio(scene, pattern);
+            menu.Items.Add(item);
+        }
+
+        Add("Ne pas changer le son", "", none);
+        menu.Items.Add(new Separator());
+        foreach (var output in offered) Add(output.Name, output.Name, output == current);
+        if (!none && current is null)
+            menu.Items.Add(new MenuItem { Header = new TextBlock { Text = scene.AudioNamePattern.Trim('*') + " (indisponible)" }, IsChecked = true, IsEnabled = false });
+        return menu;
+    }
+
+    /// <summary>Change la sortie audio d'une scène. Si c'est la scène en place, le son suit tout
+    /// de suite : elle reste la scène active.</summary>
+    private void SetSceneAudio(Scene scene, string pattern)
+    {
+        if (scene.AudioNamePattern == pattern) return;
+
+        var wasActive = scene.Id == _activeId;
+        scene.AudioNamePattern = pattern;
+        SceneStore.Save(_scenes);
+        var notices = wasActive ? SceneEngine.ApplyAudio(scene) : Array.Empty<string>();
+        RefreshAll();
+
+        ShowToast(notices.Count > 0 ? string.Join(" ", notices)
+            : pattern.Length == 0 ? $"« {scene.Name} » ne change plus le son"
+            : $"Son de « {scene.Name} » : {pattern}");
+    }
+
     private Border BuildChip(string glyph, string text, bool dim = false)
     {
         var chip = new Border
@@ -417,9 +478,15 @@ public partial class MainWindow : Window
         var layout = SceneLayout.ActiveRects(scene.Displays, StatusFor);
         if (layout.Count == 0) return;
 
-        var view = PreviewView.Fit(layout, cw, ch);
+        var ghosts = !interactive && _settings.ShowOffScreens
+            ? SceneLayout.OffRects(scene.Displays, StatusFor)
+            : Array.Empty<ScreenRect>();
+        var view = PreviewView.Fit(layout.Concat(ghosts).ToArray(), cw, ch);
         var color = (Color)ColorConverter.ConvertFromString(scene.ColorHex)!;
         var primaryId = scene.PrimaryEntryId;
+
+        foreach (var ghost in ghosts)
+            canvas.Children.Add(GhostVisual(view, ghost, LabelFor(ghost.Id)));
 
         var visuals = new Dictionary<string, ScreenVisual>();
         foreach (var screen in layout)
@@ -503,6 +570,45 @@ public partial class MainWindow : Window
                 DrawPreview(canvas, scene, cw, ch, interactive: true);
             };
         }
+    }
+
+    /// <summary>Le dessin d'un écran que la scène éteint : un contour en pointillé, sans couleur,
+    /// avec son nom s'il tient.</summary>
+    private FrameworkElement GhostVisual(PreviewView view, ScreenRect screen, string name)
+    {
+        var (width, height) = (view.Width(screen), view.Height(screen));
+        var radius = Math.Min(9, Math.Min(width, height) / 5);
+        var dim = (Brush)FindResource("TextDim");
+
+        TextBlock Line(string value, double size, FontWeight weight) => new()
+        {
+            Text = value, FontSize = size, FontWeight = weight, Foreground = dim,
+            HorizontalAlignment = HorizontalAlignment.Center, IsHitTestVisible = false,
+        };
+        StackPanel Stack(params TextBlock[] lines)
+        {
+            var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            foreach (var line in lines) stack.Children.Add(line);
+            return stack;
+        }
+
+        var visual = new Grid { ToolTip = name + " · éteint dans cette scène", Opacity = 0.8 };
+        visual.Children.Add(new Rectangle
+        {
+            RadiusX = radius, RadiusY = radius, Fill = Brushes.Transparent,
+            Stroke = dim, StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 3, 3 },
+        });
+
+        var label = new[] { Stack(Line(name, 11, FontWeights.SemiBold), Line("Éteint", 10, FontWeights.Normal)), Stack(Line("Éteint", 10, FontWeights.Normal)) }
+            .FirstOrDefault(candidate =>
+            {
+                candidate.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                return candidate.DesiredSize.Width <= width - 10 && candidate.DesiredSize.Height <= height - 8;
+            });
+        if (label is not null) visual.Children.Add(label);
+
+        view.Place(visual, screen);
+        return visual;
     }
 
     /// <summary>Le passage des pixels réels aux pixels du dessin, pour une disposition donnée :
@@ -889,8 +995,8 @@ public partial class MainWindow : Window
         EdHotkey.Text = string.IsNullOrEmpty(_ed.Hotkey) ? "Aucun" : _ed.Hotkey;
         EdWatchdogDisable.IsChecked = _ed.DisableWatchdog;
 
-        FillEdAudio();       // tout de suite, avec la dernière liste connue
-        RefreshAudioNames(); // puis mise à jour en arrière-plan
+        RefreshAudio();
+        FillEdAudio();
 
         BuildEdSwatches();
         BuildEdMonitors();
@@ -900,22 +1006,35 @@ public partial class MainWindow : Window
         if (isNew) { EdName.Focus(); EdName.SelectAll(); }
     }
 
-    /// <summary>Remplit la liste des sorties audio de l'éditeur avec la dernière liste connue.
-    /// La sortie choisie dans la scène reste affichée même si elle n'est pas (ou pas encore) dans
-    /// la liste, pour ne jamais montrer « Ne pas changer » à la place d'un choix existant.</summary>
+    /// <summary>Relit l'audio seul : les sorties changent sans que les écrans changent (un casque
+    /// qu'on branche), et la lecture est quasi instantanée.</summary>
+    private void RefreshAudio() => _snapshot = _snapshot! with { Audio = SceneEngine.ReadAudio() };
+
+    /// <summary>Remplit la liste des sorties audio de l'éditeur : celles que la scène peut choisir,
+    /// donc pas celle d'un écran qu'elle éteint. La sortie choisie reste affichée même si elle
+    /// n'est pas (ou pas encore) là, pour ne jamais montrer « Ne pas changer » à la place d'un
+    /// choix existant ; mais si c'est celle d'un écran que la scène éteint, le choix est retiré.</summary>
     private void FillEdAudio()
     {
         if (_ed is null) return;
 
+        var audio = _snapshot!.Audio;
+        var offered = audio.OfferedTo(_ed.Displays, _displayStatuses);
+        if (_ed.AudioPattern.Length > 0 && audio.Find(_ed.AudioPattern) is { } chosen && !offered.Contains(chosen))
+        {
+            _ed.AudioPattern = "";
+            ShowToast($"« {chosen.Name} » est le son d'un écran que la scène éteint : la scène ne change plus le son");
+        }
+
         _edSync = true;
         EdAudio.Items.Clear();
         EdAudio.Items.Add("Ne pas changer");
-        foreach (var name in _audioNames) EdAudio.Items.Add(name);
+        foreach (var output in offered) EdAudio.Items.Add(output.Name);
 
         var selected = 0;
-        if (!string.IsNullOrEmpty(_ed.AudioPattern))
+        if (_ed.AudioPattern.Length > 0)
         {
-            selected = _audioNames.ToList().FindIndex(name => Like(name, _ed.AudioPattern)) + 1;
+            selected = offered.ToList().FindIndex(output => AudioEngine.Matches(output.Name, _ed.AudioPattern)) + 1;
             if (selected == 0)
             {
                 EdAudio.Items.Add(_ed.AudioPattern);
@@ -925,49 +1044,6 @@ public partial class MainWindow : Window
 
         EdAudio.SelectedIndex = selected;
         _edSync = false;
-    }
-
-    /// <summary>Relit la liste des sorties audio en arrière-plan, puis met l'éditeur à jour s'il
-    /// est ouvert.</summary>
-    private async void RefreshAudioNames()
-    {
-        if (_audioNamesLoading) return;
-        _audioNamesLoading = true;
-        try
-        {
-            _audioNames = await Task.Run(AudioEngine.Windows.ListPlaybackDeviceNames);
-        }
-        catch (Exception ex)
-        {
-            ShowToast("Impossible de lister les sorties audio : " + ex.Message);
-        }
-        finally
-        {
-            _audioNamesLoading = false;
-        }
-
-        FillEdAudio();
-    }
-
-    /// <summary>Lit en arrière-plan la sortie audio actuelle de Windows et la retient pour la
-    /// scène en cours d'édition, si c'est toujours la même quand la réponse arrive.</summary>
-    private async void CaptureCurrentAudio()
-    {
-        var editing = _ed;
-        string? current;
-        try
-        {
-            current = await Task.Run(AudioEngine.Windows.GetCurrentDefaultPlaybackName);
-        }
-        catch (Exception ex)
-        {
-            ShowToast("Impossible de lire la sortie audio actuelle : " + ex.Message);
-            return;
-        }
-
-        if (current is null || editing is null || !ReferenceEquals(_ed, editing)) return;
-        editing.AudioPattern = current;
-        FillEdAudio();
     }
 
     private void CloseEditor()
@@ -1055,8 +1131,8 @@ public partial class MainWindow : Window
             if (status?.IsConnectedNow != true)
                 titles.Children.Add(new TextBlock { Text = "Non connecté actuellement", FontSize = 11, Foreground = (Brush)FindResource("Warn") });
 
-            onBox.Checked += (_, _) => { placement.On = true; EnsureEdPrimary(); SettleEdLayout(); BuildEdMonitors(); SyncEdPreview(); };
-            onBox.Unchecked += (_, _) => { placement.On = false; placement.Primary = false; EnsureEdPrimary(); SettleEdLayout(); BuildEdMonitors(); SyncEdPreview(); };
+            onBox.Checked += (_, _) => { placement.On = true; EnsureEdPrimary(); SettleEdLayout(); FillEdAudio(); BuildEdMonitors(); SyncEdPreview(); };
+            onBox.Unchecked += (_, _) => { placement.On = false; placement.Primary = false; EnsureEdPrimary(); SettleEdLayout(); FillEdAudio(); BuildEdMonitors(); SyncEdPreview(); };
             primBtn.Checked += (_, _) => { if (_edSync) return; foreach (var d in _ed.Displays) d.Primary = false; placement.Primary = true; SettleEdLayout(); SyncEdPreview(); };
 
             topRow.Children.Add(onBox);
@@ -1161,6 +1237,7 @@ public partial class MainWindow : Window
         if (!_ed.Displays.Any(d => d.On)) { ShowToast("Au moins un écran doit rester allumé"); return; }
 
         _ed.DisableWatchdog = EdWatchdogDisable.IsChecked == true;
+        Scene? soundToFollow = null;
 
         if (_ed.IsNew)
         {
@@ -1170,15 +1247,18 @@ public partial class MainWindow : Window
         else
         {
             var scene = _scenes.First(s => s.Id == _ed.Id);
+            if (scene.Id == _activeId && scene.AudioNamePattern != _ed.AudioPattern) soundToFollow = scene;
             scene.Name = name; scene.ColorHex = _ed.Color; scene.IconGlyph = _ed.Icon;
             scene.Hotkey = _ed.Hotkey; scene.AudioNamePattern = _ed.AudioPattern; scene.Displays = _ed.Displays;
             scene.DisableWatchdog = _ed.DisableWatchdog;
         }
 
         SceneStore.Save(_scenes);
+        // Changer le son de la scène en place change le son tout de suite : elle reste active.
+        var notices = soundToFollow is null ? Array.Empty<string>() : SceneEngine.ApplyAudio(soundToFollow);
         CloseEditor();
         RefreshAll();
-        ShowToast($"Scène « {name} » enregistrée");
+        ShowToast(notices.Count > 0 ? $"Scène « {name} » enregistrée — {string.Join(" ", notices)}" : $"Scène « {name} » enregistrée");
     }
 
     // ============================================================== raccourci clavier (capture)
@@ -1206,12 +1286,6 @@ public partial class MainWindow : Window
     }
 
     // ============================================================== petits utilitaires
-
-    private static bool Like(string name, string pattern)
-    {
-        var regex = "^" + System.Text.RegularExpressions.Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$";
-        return System.Text.RegularExpressions.Regex.IsMatch(name, regex, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-    }
 
     private static string ShortAudio(string pattern)
     {
@@ -1245,6 +1319,8 @@ public partial class MainWindow : Window
         SetAutostart.Unchecked += (_, _) => SaveAutostart(false);
         SetTray.Checked += (_, _) => { _settings.MinimizeToTray = true; SettingsStore.Save(_settings); };
         SetTray.Unchecked += (_, _) => { _settings.MinimizeToTray = false; SettingsStore.Save(_settings); };
+        SetOffScreens.Checked += (_, _) => { _settings.ShowOffScreens = true; SettingsStore.Save(_settings); RenderCards(); };
+        SetOffScreens.Unchecked += (_, _) => { _settings.ShowOffScreens = false; SettingsStore.Save(_settings); RenderCards(); };
         SetConfirm.Checked += (_, _) => { _settings.ConfirmRiskyScenes = true; SettingsStore.Save(_settings); };
         SetConfirm.Unchecked += (_, _) => { _settings.ConfirmRiskyScenes = false; SettingsStore.Save(_settings); };
         SetHotkeys.Checked += (_, _) => { _settings.HotkeysEnabled = true; SettingsStore.Save(_settings); };
@@ -1337,7 +1413,8 @@ public partial class MainWindow : Window
                 RefreshRateHz = explicitMode?.RefreshRateHz,
             };
         }).ToList();
-        CaptureCurrentAudio();
+        if (_snapshot.Audio.Default is { } currentOutput) _ed.AudioPattern = currentOutput.Name;
+        FillEdAudio();
         BuildEdMonitors();
         SyncEdPreview();
         ShowToast("État actuel des écrans capturé");

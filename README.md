@@ -158,6 +158,12 @@ Puis copier le contenu de chaque `bin\Release\net8.0-windows\win-x64\publish\` v
   n'existe qu'une fois l'écran allumé : après un changement d'écrans, la scène attend sa sortie
   jusqu'à 5 secondes (durée choisie, pas mesurée). Une sortie introuvable ou un refus de Windows
   est annoncé, et n'empêche ni la bascule des écrans ni le retour en arrière.
+- Une scène est « active » quand l'appliquer ne changerait rien : écrans en place et sa sortie
+  audio déjà par défaut. Changer le son de la scène active (carte ou éditeur) change le son tout
+  de suite.
+- Pour la sortie audio d'un écran (HDMI, DisplayPort), Windows donne le fabricant et le modèle de
+  l'écran : une scène ne se voit pas proposer le son d'un écran qu'elle éteint. Deux écrans
+  identiques ne se distinguent pas ; dans le doute, la sortie reste proposée.
 - Panneau NVIDIA « Configurer plusieurs affichages » : compatible, même base Windows. NVIDIA
   Surround/Mosaic : à éviter, crée une topologie concurrente.
 
