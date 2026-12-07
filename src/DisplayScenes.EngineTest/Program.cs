@@ -13,8 +13,12 @@
 //                       le coin, bord commun court. Sert à vérifier nos règles de disposition.
 //   scenes              pour chaque scène enregistrée : ce que le moteur demanderait à Windows, si
 //                       c'est déjà en place, et si Windows l'accepterait (validation seule).
+//   audio               les sorties audio actives, celle que chaque scène choisirait, puis
+//                       redemande à Windows la sortie par défaut actuelle : rien ne change, mais
+//                       cela vérifie que Windows accepte notre appel de changement.
 
 using DisplayScenes.Core;
+using DisplayScenes.Core.Audio;
 using DisplayScenes.Core.Display;
 using DisplayScenes.Core.Storage;
 using DisplayScenes.Core.Platform;
@@ -74,8 +78,28 @@ switch (args.FirstOrDefault())
         }
         return 0;
 
+    case "audio":
+        var outputs = new WindowsAudioOutputs();
+        var active = outputs.ListActive();
+        var defaultId = outputs.DefaultId();
+        foreach (var output in active)
+            Console.WriteLine($"{(output.Id == defaultId ? "par défaut" : ""),-11} {output.Name}");
+        foreach (var scene in SceneStore.Load().Where(s => !string.IsNullOrWhiteSpace(s.AudioNamePattern)))
+            Console.WriteLine($"scène « {scene.Name} » : " +
+                              (active.FirstOrDefault(o => AudioEngine.Matches(o.Name, scene.AudioNamePattern!))?.Name ?? "AUCUNE SORTIE NE CORRESPOND"));
+        if (defaultId is null)
+        {
+            Console.WriteLine("Aucune sortie par défaut : appel de changement non vérifié.");
+            return 0;
+        }
+        outputs.SetDefault(defaultId);
+        Console.WriteLine(outputs.DefaultId() == defaultId
+            ? "Appel de changement accepté par Windows (sortie par défaut inchangée)."
+            : "ANOMALIE : la sortie par défaut a changé.");
+        return 0;
+
     default:
-        Console.Error.WriteLine($"Commande inconnue : {args[0]}. Commandes : capture [fichier] [--noms-reels], perf, probe, scenes.");
+        Console.Error.WriteLine($"Commande inconnue : {args[0]}. Commandes : capture [fichier] [--noms-reels], perf, probe, scenes, audio.");
         return 1;
 }
 

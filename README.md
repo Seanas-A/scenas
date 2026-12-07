@@ -66,6 +66,7 @@ dotnet run --project src\DisplayScenes.EngineTest -c Release -- capture ma-machi
 dotnet run --project src\DisplayScenes.EngineTest -c Release -- perf
 dotnet run --project src\DisplayScenes.EngineTest -c Release -- probe
 dotnet run --project src\DisplayScenes.EngineTest -c Release -- scenes
+dotnet run --project src\DisplayScenes.EngineTest -c Release -- audio
 ```
 
 - `capture` écrit un fichier JSON : sorties vidéo connues, écrans allumés (position, taille,
@@ -78,6 +79,9 @@ dotnet run --project src\DisplayScenes.EngineTest -c Release -- scenes
 - `perf` affiche la durée des appels Windows utilisés par l'application.
 - `probe` demande à Windows, en validation seule (drapeau `SDC_VALIDATE`, rien n'est appliqué),
   s'il accepterait des dispositions fabriquées.
+- `audio` liste les sorties audio actives et celle que chaque scène choisirait, puis redemande
+  à Windows la sortie par défaut actuelle : rien ne change, mais cela vérifie que Windows accepte
+  l'appel de changement.
 - `scenes` affiche, pour chaque scène enregistrée, ce que le moteur demanderait à Windows, si
   c'est déjà en place, si le filet de sécurité s'armerait, et si Windows l'accepterait (validation
   seule, rien n'est appliqué).
@@ -149,6 +153,11 @@ Puis copier le contenu de chaque `bin\Release\net8.0-windows\win-x64\publish\` v
   allumé tel quel, ou elle allume, éteint ou change de mode un écran marqué « à risque ») et
   qu'elle n'est pas confirmée, on revient à cet état. Désactivable par écran (page Écrans) ou par
   scène (réglages avancés de l'éditeur, dernière option).
+- Audio : appels directs à Windows (`WindowsAudioOutputs`), sans bibliothèque. Seule la sortie de
+  lecture par défaut change, jamais le périphérique de communication. La sortie audio d'un écran
+  n'existe qu'une fois l'écran allumé : après un changement d'écrans, la scène attend sa sortie
+  jusqu'à 5 secondes (durée choisie, pas mesurée). Une sortie introuvable ou un refus de Windows
+  est annoncé, et n'empêche ni la bascule des écrans ni le retour en arrière.
 - Panneau NVIDIA « Configurer plusieurs affichages » : compatible, même base Windows. NVIDIA
   Surround/Mosaic : à éviter, crée une topologie concurrente.
 
@@ -156,7 +165,6 @@ Puis copier le contenu de chaque `bin\Release\net8.0-windows\win-x64\publish\` v
 
 - HDR et profondeur de couleur/chroma : pas exposés dans l'éditeur tant qu'ils ne sont pas
   réellement appliqués par le moteur (pas de réglage inerte qui ne fait rien en silence).
-- Réordonner les scènes dans l'éditeur (ordre = celui de `scenes.json`).
 - « Masquer les sorties virtuelles (Parsec) » et « Application par étapes » : retirés des
   Réglages (V2.1) tant qu'ils ne font rien de réel — mieux vaut l'absence du réglage que le
   réglage qui ne change rien en silence.

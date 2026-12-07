@@ -1,8 +1,0 @@
-<Project>
-  <PropertyGroup>
-    <!-- NU1701 : AudioSwitcher ne cible que .NET Framework et est restauré tel quel. Connu, et
-         réglé par son remplacement (voir README, « Non fait ») ; inutile de le répéter à chaque
-         projet et à chaque compilation. -->
-    <NoWarn>$(NoWarn);NU1701</NoWarn>
-  </PropertyGroup>
-</Project>

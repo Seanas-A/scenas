@@ -51,17 +51,36 @@ public static class SceneEngine
         var needsConfirmation = !scene.DisableWatchdog && plan.IsRisky(snapshot.Statuses);
 
         var displays = WindowsTopologyWriter.Backup();
-        if (!plan.IsInPlace(snapshot.Statuses))
+        var displaysChange = !plan.IsInPlace(snapshot.Statuses);
+        if (displaysChange)
             WindowsTopologyWriter.Apply(plan, snapshot.Scan);
 
-        var previousAudio = string.IsNullOrWhiteSpace(scene.AudioNamePattern)
-            ? null
-            : AudioEngine.SwitchDefaultPlayback(scene.AudioNamePattern);
+        var notices = snapshot.Scan.Notices.Concat(plan.Notices).ToList();
+        var previousAudio = SwitchAudio(scene, displaysChange, notices);
 
-        return new AppliedScene(
-            snapshot.Scan.Notices.Concat(plan.Notices).ToList(),
-            needsConfirmation,
-            new PreviousState(displays, previousAudio));
+        return new AppliedScene(notices, needsConfirmation, new PreviousState(displays, previousAudio));
+    }
+
+    /// <summary>Met la sortie audio de la scène par défaut et renvoie celle d'avant si elle a
+    /// changé. Les écrans sont déjà en place : un souci audio devient un avis, jamais une erreur
+    /// qui ferait perdre l'état auquel revenir.</summary>
+    private static string? SwitchAudio(Scene scene, bool displaysChanged, List<string> notices)
+    {
+        if (string.IsNullOrWhiteSpace(scene.AudioNamePattern)) return null;
+
+        try
+        {
+            var patience = displaysChanged ? AudioEngine.ArrivalPatience : TimeSpan.Zero;
+            var done = AudioEngine.Windows.SwitchDefaultPlayback(scene.AudioNamePattern, patience);
+            if (!done.Found)
+                notices.Add($"Sortie audio introuvable : « {scene.AudioNamePattern} ». Le son n'a pas changé.");
+            return done.PreviousId;
+        }
+        catch (AudioOutputException ex)
+        {
+            notices.Add($"{ex.Message} Le son n'a pas changé.");
+            return null;
+        }
     }
 
     /// <summary>Remet les écrans et la sortie audio comme ils étaient avant la bascule.</summary>
@@ -69,7 +88,7 @@ public static class SceneEngine
     {
         WindowsTopologyWriter.Restore(before.Displays);
         if (before.AudioDeviceId is { } deviceId)
-            AudioEngine.SetDefaultPlayback(deviceId);
+            AudioEngine.Windows.SetDefaultPlayback(deviceId);
     }
 
     /// <summary>La scène en place, ou null si l'état réel ne correspond à aucune : mêmes écrans

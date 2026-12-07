@@ -935,7 +935,7 @@ public partial class MainWindow : Window
         _audioNamesLoading = true;
         try
         {
-            _audioNames = await Task.Run(AudioEngine.ListPlaybackDeviceNames);
+            _audioNames = await Task.Run(AudioEngine.Windows.ListPlaybackDeviceNames);
         }
         catch (Exception ex)
         {
@@ -957,7 +957,7 @@ public partial class MainWindow : Window
         string? current;
         try
         {
-            current = await Task.Run(AudioEngine.GetCurrentDefaultPlaybackName);
+            current = await Task.Run(AudioEngine.Windows.GetCurrentDefaultPlaybackName);
         }
         catch (Exception ex)
         {

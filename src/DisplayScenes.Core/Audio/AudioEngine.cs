@@ -1,58 +1,76 @@
 using System.Text.RegularExpressions;
-using AudioSwitcher.AudioApi;
-using AudioSwitcher.AudioApi.CoreAudio;
+using DisplayScenes.Core.Platform;
 
 namespace DisplayScenes.Core.Audio;
 
-/// <summary>
-/// Change la sortie de lecture par défaut. Ne touche JAMAIS au périphérique de communication
-/// (Discord garde sa propre logique) : CoreAudioDevice.SetAsDefault() ne couvre que les rôles
-/// Console + Multimedia, jamais Communications — comportement vérifié en conditions réelles.
-/// </summary>
-public static class AudioEngine
+/// <summary>Ce qu'une bascule audio a fait. <see cref="Found"/> faux : aucune sortie active ne
+/// correspond. <see cref="PreviousId"/> renseigné : la sortie par défaut a changé, et c'était
+/// celle-là avant.</summary>
+public readonly record struct AudioSwitch(bool Found, string? PreviousId);
+
+/// <summary>Choisit et change la sortie de lecture par défaut. Ne touche jamais au périphérique
+/// de communication : les logiciels de voix gardent leur propre réglage.</summary>
+public sealed class AudioEngine
 {
-    public static IReadOnlyList<string> ListPlaybackDeviceNames()
+    /// <summary>Le temps laissé à une sortie pour apparaître après un changement d'écrans : la
+    /// sortie audio d'un écran n'existe qu'une fois l'écran allumé, un instant plus tard.</summary>
+    public static readonly TimeSpan ArrivalPatience = TimeSpan.FromSeconds(5);
+
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>Le moteur branché sur les vraies sorties de la machine.</summary>
+    public static AudioEngine Windows { get; } = new(new WindowsAudioOutputs());
+
+    private readonly IAudioOutputs _outputs;
+    private readonly Action<TimeSpan> _pause;
+
+    public AudioEngine(IAudioOutputs outputs, Action<TimeSpan>? pause = null) =>
+        (_outputs, _pause) = (outputs, pause ?? Thread.Sleep);
+
+    public IReadOnlyList<string> ListPlaybackDeviceNames() =>
+        _outputs.ListActive().Select(o => o.Name).Where(n => n.Length > 0).ToList();
+
+    public string? GetCurrentDefaultPlaybackName()
     {
-        using var controller = new CoreAudioController();
-        return controller.GetPlaybackDevices(DeviceState.Active)
-            .Select(d => d.FullName)
-            .Where(n => !string.IsNullOrEmpty(n))
-            .ToList();
+        var id = _outputs.DefaultId();
+        return _outputs.ListActive().FirstOrDefault(o => o.Id == id)?.Name;
     }
 
-    public static string? GetCurrentDefaultPlaybackName()
+    /// <summary>Met par défaut la première sortie active dont le nom correspond au motif
+    /// (« * » et « ? » admis, casse ignorée). Si aucune ne correspond, réessaie pendant
+    /// <paramref name="patience"/> avant de renoncer.</summary>
+    public AudioSwitch SwitchDefaultPlayback(string namePattern, TimeSpan patience)
     {
-        using var controller = new CoreAudioController();
-        return controller.DefaultPlaybackDevice?.FullName;
+        var output = Find(namePattern);
+        for (var waited = TimeSpan.Zero; output is null && waited < patience; waited += PollInterval)
+        {
+            _pause(PollInterval);
+            output = Find(namePattern);
+        }
+
+        if (output is null) return new AudioSwitch(Found: false, PreviousId: null);
+
+        var previous = _outputs.DefaultId();
+        if (output.Id == previous) return new AudioSwitch(Found: true, PreviousId: null);
+
+        _outputs.SetDefault(output.Id);
+        return new AudioSwitch(Found: true, previous);
     }
 
-    /// <summary>Bascule la sortie de lecture par défaut vers le premier appareil dont le nom
-    /// correspond au motif -like. Renvoie l'identifiant de la sortie qui était par défaut si elle
-    /// a changé (pour pouvoir y revenir), sinon null. Ne lève pas si rien ne correspond : la scène
-    /// s'applique quand même côté écrans.</summary>
-    public static string? SwitchDefaultPlayback(string namePattern)
+    /// <summary>Remet par défaut la sortie que <see cref="SwitchDefaultPlayback"/> a remplacée,
+    /// si elle est toujours là.</summary>
+    public void SetDefaultPlayback(string deviceId)
     {
-        using var controller = new CoreAudioController();
-        var previous = controller.DefaultPlaybackDevice;
-        var device = controller.GetPlaybackDevices(DeviceState.Active)
-            .FirstOrDefault(d => !string.IsNullOrEmpty(d.FullName) && LikePattern(d.FullName, namePattern));
-
-        if (device is null || device.Id == previous?.Id) return null;
-        return device.SetAsDefault() ? previous?.Id.ToString() : null;
+        if (_outputs.ListActive().Any(o => o.Id == deviceId))
+            _outputs.SetDefault(deviceId);
     }
 
-    /// <summary>Remet par défaut la sortie désignée par <see cref="SwitchDefaultPlayback"/>.</summary>
-    public static void SetDefaultPlayback(string deviceId)
-    {
-        using var controller = new CoreAudioController();
-        controller.GetPlaybackDevices(DeviceState.Active)
-            .FirstOrDefault(d => d.Id.ToString() == deviceId)
-            ?.SetAsDefault();
-    }
+    private AudioOutput? Find(string namePattern) =>
+        _outputs.ListActive().FirstOrDefault(o => Matches(o.Name, namePattern));
 
-    private static bool LikePattern(string name, string pattern)
+    public static bool Matches(string name, string pattern)
     {
         var regex = "^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$";
-        return Regex.IsMatch(name, regex, RegexOptions.IgnoreCase);
+        return name.Length > 0 && Regex.IsMatch(name, regex, RegexOptions.IgnoreCase);
     }
 }
